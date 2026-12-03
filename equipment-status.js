@@ -40,6 +40,29 @@ function registryEquipmentStatus(assets, records, type) {
 function equipmentStatusEscape(value) {
   return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+function registryRoundBorrowingLocation(item, type, history, sightings) {
+  if (item.status !== 'borrowed' || memsTypeKey(type) !== 'high flow') return item;
+  const sighting = sightings?.[normalizeMachineNo(item.number)];
+  if (!sighting) return item;
+  const events = history.filter(record => memsTypeKey(record['ชื่อเครื่อง']) === 'high flow' &&
+    normalizeMachineNo(record['หมายเลขเครื่อง']) === normalizeMachineNo(item.number) &&
+    /ยืม|คืน|ย้าย/.test(String(record['ประเภท (ยืม/คืน)'] || '')))
+    .sort((a, b) => parseThaiDT(b) - parseThaiDT(a) || Number(b._rowIndex || 0) - Number(a._rowIndex || 0));
+  let origin = null;
+  for (const event of events) {
+    const action = String(event['ประเภท (ยืม/คืน)'] || '');
+    if (action.includes('คืน')) return item;
+    if (action.includes('ยืม')) { origin = event; break; }
+  }
+  if (!origin || origin['ตึก/Ward'] !== 'ER') return item;
+  const seenAt = Date.parse(sighting.observed_at);
+  const originAt = parseThaiDT(origin)?.getTime();
+  const latestAt = Math.max(originAt || 0, Date.parse(item.lastUpdate) || 0, parseThaiDT(events[0])?.getTime() || 0);
+  if (!Number.isFinite(seenAt) || !originAt || seenAt < latestAt) return item;
+  const borrowedDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok' }).format(new Date(originAt));
+  if (sighting.round_date < borrowedDate) return item;
+  return { ...item, originWard: 'ER', roundWard: sighting.ward, roundDate: sighting.round_date };
+}
 function equipmentStatusSummary(counts) {
   const total = Object.values(counts).reduce((sum, n) => sum + n, 0);
   return Object.entries(EQUIPMENT_STATUS_LABELS).map(([status, label]) =>
@@ -51,21 +74,31 @@ function renderEquipmentStatusGrid(grid, items, type, onBorrowedClick) {
   grid.innerHTML = items.map((u, index) => {
     const interactive = u.status === 'borrowed' && !!onBorrowedClick;
     const tag = 'article';
-    const location = u.status === 'borrowed' ? u.ward || 'ไม่ระบุหน่วยงาน'
+    const location = u.status === 'borrowed' ? u.roundWard ? 'ยืมอยู่ที่วอร์ด ' + u.roundWard : u.ward || 'ไม่ระบุหน่วยงาน'
       : u.status === 'returnPending' ? 'หน่วยงานแจ้งคืนแล้ว รอเจ้าหน้าที่ตรวจรับ'
       : u.status === 'repair' ? u.assetStatus
       : u.status === 'pending' ? ASSET_STATUS_WAITING_FOR_NUMBER
       : u.status === 'sold' ? 'จำหน่ายออกจากระบบ' : 'พร้อมสำหรับยืม';
-    const image = EQUIPMENT_STATUS_IMAGES[Object.keys(EQUIPMENT_STATUS_IMAGES).find(name => memsTypeKey(name) === memsTypeKey(type))];
+    const image = globalThis.memsEquipmentPhotos?.[memsTypeKey(type)] ||
+      EQUIPMENT_STATUS_IMAGES[Object.keys(EQUIPMENT_STATUS_IMAGES).find(name => memsTypeKey(name) === memsTypeKey(type))];
+    const roundLocation = u.roundWard ? `<span class="eq-loan-origin">ยืมโดย ${esc(u.originWard)}</span>` : '';
+    const roundSource = u.roundWard ? `<small>พบในราวด์ ${esc(u.roundDate.split('-').reverse().join('/'))}</small>` : '';
     return `<${tag} class="eq-machine eq-${u.status}">
       <button type="button" class="eq-history-open" data-history-index="${index}" ${u.number ? '' : 'disabled'} aria-label="${u.number ? 'ดูประวัติ ' + esc(type) + ' หมายเลข ' + esc(u.number) : esc(type) + ' ยังไม่ระบุหมายเลข'}">
       <div class="eq-machine-heading"><strong>${u.number ? 'No.' + esc(u.number) : 'ยังไม่ระบุ No.'}</strong><span class="eq-status-badge"><i class="eq-dot" aria-hidden="true"></i>${EQUIPMENT_STATUS_LABELS[u.status]}</span></div>
-      <div class="eq-machine-body"><div class="eq-image">${image ? `<img src="${image}" alt="${esc(type)}" loading="lazy" decoding="async">` : '<span>MEMs</span>'}</div><div class="eq-machine-info"><small>${esc(type)}</small><span>${esc(location)}</span></div></div>
+      <div class="eq-machine-body"><div class="eq-image">${image ? `<img src="${esc(image)}" alt="${esc(type)}" loading="lazy" decoding="async">` : '<span>ยังไม่มีรูป</span>'}</div><div class="eq-machine-info"><small>${esc(type)}</small>${roundLocation}<span>${esc(location)}</span>${roundSource}</div></div>
       <div class="eq-machine-action">${u.number ? 'ดูประวัติการยืม–คืน <span aria-hidden="true">→</span>' : 'ระบุหมายเลขในทะเบียนก่อนใช้งาน'}</div>
       </button>
       ${interactive ? `<button type="button" class="eq-machine-action eq-circuit-open" data-index="${index}">บันทึกเปลี่ยน Circuit <span aria-hidden="true">→</span></button>` : ''}
     </${tag}>`;
   }).join('');
+  grid.querySelectorAll('.eq-image img').forEach(image => {
+    image.addEventListener('error', () => {
+      const label = document.createElement('span');
+      label.textContent = 'ยังไม่มีรูป';
+      image.replaceWith(label);
+    }, { once: true });
+  });
   grid.querySelectorAll('button[data-history-index]:not(:disabled)').forEach(button => {
     button.addEventListener('click', () => openEquipmentHistory(type, items[Number(button.dataset.historyIndex)].number));
   });

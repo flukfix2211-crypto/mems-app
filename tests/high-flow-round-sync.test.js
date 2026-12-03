@@ -69,3 +69,11 @@ test('source failure makes no database changes; pagination reads complete snapsh
   assert.equal((await pages.context.fetchRoundRows(now)).length, 1001);
   assert.match(pages.requests[1], /offset=1000/);
 });
+
+test('dashboard round observations use the same freshness, alias and ambiguity rules as the worker', () => {
+  const { context } = setup();
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../round-high-flow.js'),'utf8'),context);
+  const rows = [row(),row({id:2,machine_no:'60',ward:'ICU100'}),row({id:3,machine_no:'61',ward:'unknown'}),row({id:4,machine_no:'62',round_date:'2020-01-01'})];
+  assert.deepEqual(JSON.parse(JSON.stringify(context.memsHighFlowRoundObservations(rows,now))),
+    JSON.parse(JSON.stringify(context.highFlowObservations(rows,now))));
+});
