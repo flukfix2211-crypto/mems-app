@@ -58,3 +58,32 @@ test('large registries keep all machines and use numeric ordering', () => {
   assert.equal(result.counts.avail,1005);
   assert.deepEqual(result.items.slice(0,3).map(row=>row.number),['1','2','3']);
 });
+
+ctx.parseThaiDT = record => record && record['Timestamp (ISO)'] ? new Date(record['Timestamp (ISO)']) : null;
+const loanEvent = (action, ward, at) => ({'ชื่อเครื่อง':'High Flow','หมายเลขเครื่อง':'15','ประเภท (ยืม/คืน)':action,'ตึก/Ward':ward,'Timestamp (ISO)':at});
+const original = loanEvent('🟩 ยืม','ER','2026-12-01T01:00:00Z');
+const hf = {status:'borrowed',number:'15',ward:'ER',isBorrowed:true,lastUpdate:'2026-12-01T01:00:00Z'};
+const sightings = {'15':{ward:'อายุรกรรมหญิง (M.ญ)',observed_at:'2026-12-02T03:00:00Z',round_date:'2026-12-02'}};
+
+test('ER High Flow shows its original borrower and ward found in rounds before and after synchronization', () => {
+  const before = plain(ctx.registryRoundBorrowingLocation(hf,'High Flow',[original],sightings));
+  assert.equal(before.originWard,'ER');
+  assert.equal(before.roundWard,'อายุรกรรมหญิง (M.ญ)');
+  assert.equal(before.ward,'ER','round location is presentation metadata, not a client-side ledger change');
+  const transferred = loanEvent('🔁 ย้ายวอร์ด','อายุรกรรมหญิง (M.ญ)','2026-12-02T03:00:00Z');
+  const after = plain(ctx.registryRoundBorrowingLocation({...hf,ward:transferred['ตึก/Ward'],lastUpdate:transferred['Timestamp (ISO)']},'High Flow',[transferred,original],sightings));
+  assert.equal(after.originWard,'ER');
+  assert.equal(after.roundWard,'อายุรกรรมหญิง (M.ญ)');
+});
+
+test('missing or old rounds, closed/reborrowed loans, newer manual moves and non-ER loans do not receive stale location labels', () => {
+  for (const [item,type,history,rounds] of [
+    [hf,'High Flow',[original],{}],
+    [hf,'C2',[original],sightings],
+    [{...hf,status:'returnPending'},'High Flow',[original],sightings],
+    [hf,'High Flow',[loanEvent('🟩 ยืม','ICU','2026-12-01T01:00:00Z')],sightings],
+    [hf,'High Flow',[loanEvent('🟩 ยืม','ER','2026-12-03T01:00:00Z'),loanEvent('🟥 คืน','ER','2026-12-02T04:00:00Z'),original],sightings],
+    [hf,'High Flow',[loanEvent('🟥 คืน','ER','2026-12-02T04:00:00Z'),original],sightings],
+    [{...hf,ward:'PICU',lastUpdate:'2026-12-03T01:00:00Z'},'High Flow',[loanEvent('🔁 ย้ายวอร์ด','PICU','2026-12-03T01:00:00Z'),original],sightings],
+  ]) assert.equal(ctx.registryRoundBorrowingLocation(item,type,history,rounds),item);
+});

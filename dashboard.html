@@ -369,7 +369,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
   <link rel="stylesheet" href="mems-ui.css?v=20261104-centered-popups-1">
   <link rel="stylesheet" href="site-footer.css?v=20261117-bars-1">
   <link rel="stylesheet" href="dashboard-office.css?v=20261006-prepare-counts-1">
-  <link rel="stylesheet" href="equipment-status.css?v=20261203-registry-types-1">
+  <link rel="stylesheet" href="equipment-status.css?v=20261203-photos-1">
   <link rel="stylesheet" href="mems-auth-theme.css?v=20261117-office-1">
 <link rel="stylesheet" href="unkeyed-statistics.css?v=20261104-dropdown-1">
 <link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
@@ -1011,7 +1011,9 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <script src="supabase-client.js?v=20261117-return-checks-2"></script>
 <script src="auth.js?v=20261118-staff-defaults"></script>
 <script src="unkeyed-statistics.js?v=20261203-search-return-1"></script>
-<script src="equipment-status.js?v=20261203-registry-types-1"></script>
+<script src="equipment-photos.js?v=20261023-1"></script>
+<script src="round-high-flow.js?v=20261203-1"></script>
+<script src="equipment-status.js?v=20261203-photos-1"></script>
 <script src="reports.js?v=20261104-print-1"></script>
 <script>
 /* ============================================================ RECORD MAPPING (borrow_records -> shape เดิมจาก GAS getRecords()) ============================================================ */
@@ -1979,11 +1981,21 @@ function roundMachineNo(raw) {
 // ดึงราวด์ C2 ย้อนหลัง 60 วัน → { latestRoundDate, activeSince, byNumber: { "25": {ward, bed, dueISO, dueRaw, roundDate, recordedAt} } }
 async function fetchRoundC2() {
   const since = isoAddDays(bkkDateStr(new Date()), -60);
-  const url = `${ROUND_SUPABASE_URL}/rest/v1/ventilator_rounds?select=recorded_at,round_date,ward,vent_type,machine_no,due_change_date,bed`
-    + `&round_date=gte.${since}&order=recorded_at.asc&limit=5000`;
-  const res = await fetch(url, { headers: { apikey: ROUND_SUPABASE_KEY, Authorization: 'Bearer ' + ROUND_SUPABASE_KEY } });
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  const rows = await res.json();
+  const url = `${ROUND_SUPABASE_URL}/rest/v1/ventilator_rounds?select=id,recorded_at,round_date,ward,vent_type,machine_no,due_change_date,bed`
+    + `&round_date=gte.${since}&order=recorded_at.asc,id.asc&limit=1000`;
+  const rows = [];
+  for (let offset = 0; ; offset += 1000) {
+    if (offset >= 20000) throw new Error('ข้อมูลราวด์เกินขอบเขตที่อ่านได้');
+    const res = await fetch(url + '&offset=' + offset, {
+      headers: { apikey: ROUND_SUPABASE_KEY, Authorization: 'Bearer ' + ROUND_SUPABASE_KEY },
+      signal: AbortSignal.timeout(15000)
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const page = await res.json();
+    if (!Array.isArray(page)) throw new Error('ข้อมูลราวด์ไม่ถูกต้อง');
+    rows.push(...page);
+    if (page.length < 1000) break;
+  }
   let latestRoundDate = null;
   const wardLatest = {};
   const byNumber = {};
@@ -2008,7 +2020,8 @@ async function fetchRoundC2() {
   Object.values(byNumber).forEach(r => {
     r.active = !!activeSince && r.roundDate >= activeSince && r.roundDate === wardLatest[roundWardKey(r.ward)];
   });
-  return { latestRoundDate, activeSince, byNumber, wardLatest };
+  const highFlowByNumber = Object.fromEntries(memsHighFlowRoundObservations(rows).map(row => [row.number, row]));
+  return { latestRoundDate, activeSince, byNumber, wardLatest, highFlowByNumber };
 }
 
 // รวมโค้ดคำนวณ alert ไว้จุดเดียว ใช้ทั้ง Home banner และ KPI Display slide
@@ -3119,7 +3132,8 @@ function selectEqStatusTab(key) {
 
 function renderEquip2Dashboard() {
   const type = equip2CurrentType;
-  const { items, counts } = registryEquipmentStatus(assetRows, equipStatus, type);
+  const { items: registryItems, counts } = registryEquipmentStatus(assetRows, equipStatus, type);
+  const items = registryItems.map(item => registryRoundBorrowingLocation(item, type, allRecords, roundC2?.highFlowByNumber));
   document.getElementById('equip2Msg').textContent = items.length ? '' : `ยังไม่มีเครื่อง ${type} ที่แสดงสถานะได้ในทะเบียน`;
   renderEquipmentStatusGrid(document.getElementById('equip2Grid'), items, type);
   document.getElementById('equip2Summary').innerHTML = equipmentStatusSummary(counts);

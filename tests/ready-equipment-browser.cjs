@@ -33,10 +33,9 @@ const base = "http://mems.test";
       await route.fulfill({ contentType, body: await fs.readFile(file) });
     });
 
-    for (const type of ["C2", "High Flow", "Brid เขียว", "Infusion Pump"]) {
-      const showAll = type !== "Infusion Pump";
-      for (const count of showAll ? [25, 5, 1, 0] : [25]) {
-        const expectedCount = showAll ? count : 15;
+    for (const type of ["C2", "High Flow", "Brid เขียว", "Infusion Pump", "Patient Monitor", "Syringe Pump", "Monnal t60", "NIBP", "T1"]) {
+      for (const count of [25, 5, 1, 0]) {
+        const expectedCount = count;
         await page.goto(base + "/prepare.html");
         await page.evaluate(async ({ type, count }) => {
           const registry = [], status = [], prepared = [];
@@ -75,9 +74,8 @@ const base = "http://mems.test";
         assert.equal(await rows.count(), expectedCount, `${type}: ${expectedCount} recommendations`);
         assert.equal(await page.locator("#readyEquipmentCount").innerText(), `${expectedCount} ลำดับ`);
         assert.match(await page.locator("#readyEquipmentContext").innerText(),
-          showAll ? /เครื่องพร้อมใช้ทั้งหมด/ : /15 อันดับแรก/);
-        if (showAll)
-          assert.doesNotMatch(await page.locator("#readyEquipmentList").innerText(), /ยังไม่มีประวัติคืน/);
+          /เครื่องพร้อมใช้ทั้งหมด/);
+        assert.doesNotMatch(await page.locator("#readyEquipmentList").innerText(), /ยังไม่มีประวัติคืน/);
         if (count) {
           assert.match(await rows.first().innerText(), /No\. 1\n/);
           assert.match(await rows.last().innerText(), new RegExp(`No\\. ${expectedCount}\\n`));
@@ -85,23 +83,21 @@ const base = "http://mems.test";
           assert.equal(await page.inputValue("#lifecycleManualNumber input"), String(expectedCount));
           // Changing selection must not truncate the queue on re-render.
           assert.equal(await rows.count(), expectedCount);
-          if (showAll) {
-            await page.evaluate(() => {
-              const original = fetchEquipmentStatus;
-              window.restoreReadyStatus = () => { fetchEquipmentStatus = original; };
-              fetchEquipmentStatus = async () => (await original()).map(item =>
-                item.number === "1" ? { ...item, isBorrowed: true, lastAction: "ยืม" } : item);
-              document.dispatchEvent(new Event("mems-equipment-status-changed"));
-            });
-            await page.waitForFunction(expected =>
-              document.querySelectorAll("#readyEquipmentList button").length === expected, count - 1);
-            await page.evaluate(() => {
-              restoreReadyStatus();
-              document.dispatchEvent(new Event("mems-equipment-status-changed"));
-            });
-            await page.waitForFunction(expected =>
-              document.querySelectorAll("#readyEquipmentList button").length === expected, count);
-          }
+          await page.evaluate(() => {
+            const original = fetchEquipmentStatus;
+            window.restoreReadyStatus = () => { fetchEquipmentStatus = original; };
+            fetchEquipmentStatus = async () => (await original()).map(item =>
+              item.number === "1" ? { ...item, isBorrowed: true, lastAction: "ยืม" } : item);
+            document.dispatchEvent(new Event("mems-equipment-status-changed"));
+          });
+          await page.waitForFunction(expected =>
+            document.querySelectorAll("#readyEquipmentList button").length === expected, count - 1);
+          await page.evaluate(() => {
+            restoreReadyStatus();
+            document.dispatchEvent(new Event("mems-equipment-status-changed"));
+          });
+          await page.waitForFunction(expected =>
+            document.querySelectorAll("#readyEquipmentList button").length === expected, count);
         } else {
           assert.match(await page.locator("#readyEquipmentList").innerText(), /ยังไม่มีเครื่องพร้อมใช้/);
         }
