@@ -5,6 +5,38 @@ const EQUIPMENT_STATUS_IMAGES = {
   'Brid เขียว': 'img/equipment/brid-green.jpg'
 };
 const EQUIPMENT_STATUS_LABELS = { avail: 'พร้อมใช้', borrowed: 'ยืมอยู่', repair: 'ซ่อม', pending: 'รอเลขครุภัณฑ์', sold: 'จำหน่าย', returnPending: 'รอตรวจรับคืน' };
+function registryEquipmentTypes(assets) {
+  const types = new Map();
+  for (const asset of assets) {
+    const label = String(asset.type || '').trim();
+    const key = memsTypeKey(label);
+    if (key && !types.has(key)) types.set(key, { key, label });
+  }
+  const priority = ['c2', 'high flow', 'brid เขียว'];
+  return [...types.values()].sort((a, b) => {
+    const rank = key => priority.includes(key) ? priority.indexOf(key) : priority.length;
+    return rank(a.key) - rank(b.key) || a.label.localeCompare(b.label, 'th', { numeric: true });
+  });
+}
+function registryEquipmentStatus(assets, records, type) {
+  const typeKey = memsTypeKey(type);
+  const states = new Map(records.filter(record => memsTypeKey(record.equipment) === typeKey)
+    .map(record => [normalizeMachineNo(record.number), record]));
+  const counts = { avail: 0, borrowed: 0, repair: 0, pending: 0, sold: 0, returnPending: 0 };
+  const items = assets.filter(asset => memsTypeKey(asset.type) === typeKey && !isAssetHiddenFromDashboard(asset.status))
+    .map(asset => {
+      const number = asset.no == null ? '' : normalizeMachineNo(asset.no);
+      const record = number ? states.get(number) : null;
+      const assetStatus = asset.status || 'ใช้งานได้';
+      const status = classifyC2Status(assetStatus, !!record?.isBorrowed, !!record?.isReturnPending);
+      const item = { ...record, number, assetStatus, isBorrowed: !!record?.isBorrowed,
+        isReturnPending: !!record?.isReturnPending, status: !number && status === 'avail' ? 'pending' : status };
+      counts[item.status]++;
+      return item;
+    });
+  items.sort((a, b) => !a.number - !b.number || a.number.localeCompare(b.number, 'th', { numeric: true }));
+  return { items, counts };
+}
 function equipmentStatusEscape(value) {
   return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
@@ -24,17 +56,17 @@ function renderEquipmentStatusGrid(grid, items, type, onBorrowedClick) {
       : u.status === 'repair' ? u.assetStatus
       : u.status === 'pending' ? ASSET_STATUS_WAITING_FOR_NUMBER
       : u.status === 'sold' ? 'จำหน่ายออกจากระบบ' : 'พร้อมสำหรับยืม';
-    const image = EQUIPMENT_STATUS_IMAGES[type];
+    const image = EQUIPMENT_STATUS_IMAGES[Object.keys(EQUIPMENT_STATUS_IMAGES).find(name => memsTypeKey(name) === memsTypeKey(type))];
     return `<${tag} class="eq-machine eq-${u.status}">
-      <button type="button" class="eq-history-open" data-history-index="${index}" aria-label="ดูประวัติ ${esc(type)} หมายเลข ${esc(u.number)}">
-      <div class="eq-machine-heading"><strong>No.${esc(u.number)}</strong><span class="eq-status-badge"><i class="eq-dot" aria-hidden="true"></i>${EQUIPMENT_STATUS_LABELS[u.status]}</span></div>
+      <button type="button" class="eq-history-open" data-history-index="${index}" ${u.number ? '' : 'disabled'} aria-label="${u.number ? 'ดูประวัติ ' + esc(type) + ' หมายเลข ' + esc(u.number) : esc(type) + ' ยังไม่ระบุหมายเลข'}">
+      <div class="eq-machine-heading"><strong>${u.number ? 'No.' + esc(u.number) : 'ยังไม่ระบุ No.'}</strong><span class="eq-status-badge"><i class="eq-dot" aria-hidden="true"></i>${EQUIPMENT_STATUS_LABELS[u.status]}</span></div>
       <div class="eq-machine-body"><div class="eq-image">${image ? `<img src="${image}" alt="${esc(type)}" loading="lazy" decoding="async">` : '<span>MEMs</span>'}</div><div class="eq-machine-info"><small>${esc(type)}</small><span>${esc(location)}</span></div></div>
-      <div class="eq-machine-action">ดูประวัติการยืม–คืน <span aria-hidden="true">→</span></div>
+      <div class="eq-machine-action">${u.number ? 'ดูประวัติการยืม–คืน <span aria-hidden="true">→</span>' : 'ระบุหมายเลขในทะเบียนก่อนใช้งาน'}</div>
       </button>
       ${interactive ? `<button type="button" class="eq-machine-action eq-circuit-open" data-index="${index}">บันทึกเปลี่ยน Circuit <span aria-hidden="true">→</span></button>` : ''}
     </${tag}>`;
   }).join('');
-  grid.querySelectorAll('button[data-history-index]').forEach(button => {
+  grid.querySelectorAll('button[data-history-index]:not(:disabled)').forEach(button => {
     button.addEventListener('click', () => openEquipmentHistory(type, items[Number(button.dataset.historyIndex)].number));
   });
   grid.querySelectorAll('button[data-index]').forEach(button => {

@@ -369,7 +369,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
   <link rel="stylesheet" href="mems-ui.css?v=20261104-centered-popups-1">
   <link rel="stylesheet" href="site-footer.css?v=20261117-bars-1">
   <link rel="stylesheet" href="dashboard-office.css?v=20261006-prepare-counts-1">
-  <link rel="stylesheet" href="equipment-status.css?v=20261117-return-checks-2">
+  <link rel="stylesheet" href="equipment-status.css?v=20261203-registry-types-1">
   <link rel="stylesheet" href="mems-auth-theme.css?v=20261117-office-1">
 <link rel="stylesheet" href="unkeyed-statistics.css?v=20261104-dropdown-1">
 <link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
@@ -574,7 +574,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     </div>
   </div>
 
-  <!-- EQUIPMENT STATUS VIEW (C2 / High Flow / Brid เขียว) -->
+  <!-- EQUIPMENT STATUS VIEW — all registered equipment types -->
   <div id="viewEquipStatus" class="view">
     <div class="view-header">
       <button class="btn-view-back" onclick="showView('home')">← กลับ</button>
@@ -605,7 +605,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
       </div>
     </div>
 
-    <!-- HIGH FLOW / BRID SUB-VIEW -->
+    <!-- OTHER REGISTRY TYPES SUB-VIEW -->
     <div id="eqStatusEquip2" style="display:none">
       <div id="equip2Summary" class="eq-status-summary"></div>
       <div class="card">
@@ -1011,7 +1011,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <script src="supabase-client.js?v=20261117-return-checks-2"></script>
 <script src="auth.js?v=20261118-staff-defaults"></script>
 <script src="unkeyed-statistics.js?v=20261203-search-return-1"></script>
-<script src="equipment-status.js?v=20261117-return-checks-2"></script>
+<script src="equipment-status.js?v=20261203-registry-types-1"></script>
 <script src="reports.js?v=20261104-print-1"></script>
 <script>
 /* ============================================================ RECORD MAPPING (borrow_records -> shape เดิมจาก GAS getRecords()) ============================================================ */
@@ -2236,12 +2236,11 @@ function closeCircuitModal() {
   _circuitCtx = null;
 }
 
-// รีเฟรชกริดสถานะเครื่องมือ (C2 / High Flow / Brid เขียว) หลังบันทึกรายการ ถ้ากำลังเปิดหน้านี้อยู่
+// รีเฟรชกริดสถานะเครื่องมือตามทะเบียน หลังบันทึกรายการ ถ้ากำลังเปิดหน้านี้อยู่
 // (loadAll() อัปเดตแค่ equipStatus/allRecords ในตัวแปร แต่ไม่รีเฟรชกริดนี้ให้เอง)
 function refreshEqStatusViewIfActive() {
   if (currentView !== 'equipStatus') return;
-  if (eqStatusCurrentTab === 'c2') renderC2Dashboard();
-  else renderEquip2Dashboard();
+  initEqStatusView();
 }
 
 async function submitCircuitChange() {
@@ -3014,16 +3013,10 @@ async function renderC2Dashboard() {
   msg.textContent = 'กำลังโหลด…';
   grid.innerHTML  = '';
   try {
-    const [units, assetRows] = await Promise.all([
-      fetchC2Status(),
-      supabase.from('assets').select('no, status').eq('type', 'C2').then(r => r.data || []).catch(() => [])
-    ]);
-    msg.textContent = '';
-    const assetMap = {};
-    assetRows.forEach(a => { const k = normalizeMachineNo(a.no); if (k) assetMap[k] = a.status || 'ใช้งานได้'; });
-    window._c2AssetMap = assetMap;
+    const { items, counts } = registryEquipmentStatus(assetRows, equipStatus, 'C2');
+    msg.textContent = items.length ? '' : 'ยังไม่มีเครื่อง C2 ที่แสดงสถานะได้ในทะเบียน';
+    window._c2AssetMap = Object.fromEntries(items.filter(item => item.number).map(item => [item.number, item.assetStatus]));
 
-    const { items, counts } = computeC2Summary(units, assetMap);
     renderEquipmentStatusGrid(grid, items, 'C2', u => {
       const days = getBorrowedDays('C2', u.number, u.lastUpdate);
       openCircuitModal(String(u.number), u.ward || '', days);
@@ -3081,93 +3074,57 @@ function renderC2CircuitDue(items) {
   }).join('');
 }
 
-/* ============================================================ EQUIPMENT STATUS TABS (C2 / High Flow / Brid เขียว — เลือกดูเป็นบล็อคในการ์ดเดียว) ============================================================ */
-const EQSTATUS_TABS = [
-  { key: 'c2', label: 'C2' },
-  { key: 'High Flow', label: 'High Flow' },
-  { key: 'Brid เขียว', label: 'Brid เขียว' }
-];
-let eqStatusCurrentTab = EQSTATUS_TABS[0].key;
-let equip2CurrentType = 'High Flow';
+/* Equipment status tabs follow the registry, including newly added equipment types. */
+let eqStatusCurrentTab = 'c2';
+let equip2CurrentType = '';
 
 function initEqStatusView() {
-  renderEqStatusTabs();
+  const tabs = registryEquipmentTypes(assetRows);
+  if (!tabs.some(tab => tab.key === eqStatusCurrentTab)) eqStatusCurrentTab = tabs[0]?.key || '';
   selectEqStatusTab(eqStatusCurrentTab);
 }
 
 function renderEqStatusTabs() {
-  document.getElementById('eqStatusTabs').innerHTML = EQSTATUS_TABS.map(t =>
-    `<button class="eq2-tab${t.key === eqStatusCurrentTab ? ' active' : ''}" onclick="selectEqStatusTab('${t.key.replace(/'/g, "\\'")}')">${t.label}</button>`
-  ).join('');
+  const container = document.getElementById('eqStatusTabs');
+  const tabs = registryEquipmentTypes(assetRows);
+  container.replaceChildren(...tabs.map(tab => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'eq2-tab' + (tab.key === eqStatusCurrentTab ? ' active' : '');
+    button.textContent = tab.label;
+    button.setAttribute('aria-pressed', String(tab.key === eqStatusCurrentTab));
+    button.onclick = () => selectEqStatusTab(tab.key);
+    return button;
+  }));
+  if (!tabs.length) container.textContent = 'ยังไม่มีประเภทเครื่องมือในทะเบียน';
 }
 
 function selectEqStatusTab(key) {
-  eqStatusCurrentTab = key;
+  const tabs = registryEquipmentTypes(assetRows);
+  const selected = tabs.find(tab => tab.key === key) || tabs[0];
+  eqStatusCurrentTab = selected?.key || '';
   renderEqStatusTabs();
-  const isC2 = key === 'c2';
-  document.getElementById('eqStatusC2').style.display = isC2 ? '' : 'none';
-  document.getElementById('eqStatusEquip2').style.display = isC2 ? 'none' : '';
-  if (isC2) {
+  const isC2 = eqStatusCurrentTab === 'c2';
+  document.getElementById('eqStatusC2').style.display = selected && isC2 ? '' : 'none';
+  document.getElementById('eqStatusEquip2').style.display = selected && !isC2 ? '' : 'none';
+  if (!selected) {
+    document.getElementById('navEqStatusDesc').textContent = 'ยังไม่มีเครื่องมือในทะเบียน';
+  } else if (isC2) {
     renderC2Dashboard();
   } else {
-    equip2CurrentType = key;
+    equip2CurrentType = selected.label;
     renderEquip2Dashboard();
   }
 }
 
-async function renderEquip2Dashboard() {
-  const msg  = document.getElementById('equip2Msg');
-  const grid = document.getElementById('equip2Grid');
-  const summary = document.getElementById('equip2Summary');
+function renderEquip2Dashboard() {
   const type = equip2CurrentType;
-  msg.textContent = 'กำลังโหลด…';
-  grid.innerHTML = '';
-  summary.innerHTML = '';
-  try {
-    const { data, error } = await supabase.from('assets').select('no, status').eq('type', type);
-    if (error) throw error;
-    const rows = (data || []).filter(a => !isAssetHiddenFromDashboard(a.status));
-    if (!rows.length) {
-      msg.textContent = `ยังไม่มีรายการเครื่อง ${type} ในระบบ (เพิ่มได้ที่หน้าจัดการครุภัณฑ์)`;
-      return;
-    }
-    msg.textContent = '';
-
-    const borrowedMap = {};
-    equipStatus.forEach(e => {
-      if (e.equipment === type && (e.isBorrowed || e.isReturnPending)) borrowedMap[normalizeMachineNo(e.number)] = e;
-    });
-
-    const units = rows
-      .filter(a => normalizeMachineNo(a.no))
-      .map(a => {
-        const b = borrowedMap[normalizeMachineNo(a.no)];
-        return {
-          number: normalizeMachineNo(a.no),
-          assetStatus: a.status || 'ใช้งานได้',
-          isBorrowed: !!b?.isBorrowed,
-          isReturnPending: !!b?.isReturnPending,
-          ward: b ? b.ward : '',
-          borrowedBy: b ? b.borrowedBy : ''
-        };
-      });
-    const order = sortMachineNumbers(units.map(u => u.number));
-    units.sort((a, b) => order.indexOf(a.number) - order.indexOf(b.number));
-
-    const finalCounts = { avail: 0, borrowed: 0, repair: 0, pending: 0, sold: 0, returnPending: 0 };
-    const finalItems = units.map(u => {
-      const status = classifyC2Status(u.assetStatus, u.isBorrowed, u.isReturnPending);
-      finalCounts[status]++;
-      return { ...u, status };
-    });
-
-    renderEquipmentStatusGrid(grid, finalItems, type);
-    summary.innerHTML = equipmentStatusSummary(finalCounts);
-    document.getElementById('navEqStatusDesc').textContent =
-      `${type} — พร้อมใช้ ${finalCounts.avail} · ยืมอยู่ ${finalCounts.borrowed} · ซ่อม ${finalCounts.repair} · รอเลข ${finalCounts.pending} · รอตรวจรับคืน ${finalCounts.returnPending} · จำหน่าย ${finalCounts.sold}`;
-  } catch (e) {
-    msg.textContent = '⚠️ โหลดไม่ได้';
-  }
+  const { items, counts } = registryEquipmentStatus(assetRows, equipStatus, type);
+  document.getElementById('equip2Msg').textContent = items.length ? '' : `ยังไม่มีเครื่อง ${type} ที่แสดงสถานะได้ในทะเบียน`;
+  renderEquipmentStatusGrid(document.getElementById('equip2Grid'), items, type);
+  document.getElementById('equip2Summary').innerHTML = equipmentStatusSummary(counts);
+  document.getElementById('navEqStatusDesc').textContent =
+    `${type} — พร้อมใช้ ${counts.avail} · ยืมอยู่ ${counts.borrowed} · ซ่อม ${counts.repair} · รอเลข ${counts.pending} · รอตรวจรับคืน ${counts.returnPending} · จำหน่าย ${counts.sold}`;
 }
 
 // รายการยืม/คืน (รวมย้ายวอร์ด) — ตรงกับเงื่อนไขใน trigger ฐานข้อมูล borrow_records_backdate_guard
