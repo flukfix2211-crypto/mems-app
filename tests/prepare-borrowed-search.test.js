@@ -2,7 +2,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
-const source = fs.readFileSync(require('node:path').join(__dirname, '../prepare-borrowed-search.js'), 'utf8');
+const source = fs.readFileSync(require('node:path').join(__dirname, '../equipment-search.js'), 'utf8') + '\n' +
+  fs.readFileSync(require('node:path').join(__dirname, '../prepare-borrowed-search.js'), 'utf8');
 
 function setup(fetchStatus) {
   function element() {

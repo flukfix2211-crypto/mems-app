@@ -112,11 +112,8 @@ async function memsShowBorrowedReturnDialog(item) {
   function render() {
     list.replaceChildren();
     if (!loaded) return;
-    const terms = input.value.trim().toLocaleLowerCase('th').split(/\s+/).filter(Boolean);
-    const matches = borrowed.filter(item => {
-      const text = `${item.equipment} ${item.number} ${item.ward}`.toLocaleLowerCase('th');
-      return terms.every(term => text.includes(term));
-    });
+    const matches = memsSearchEquipment(borrowed, input.value,
+      item => ({ equipment: item.equipment, number: item.number, text: [item.ward] }));
     feedback.textContent = matches.length
       ? `พบ ${matches.length} เครื่องที่ยังมีสถานะยืม`
       : borrowed.length ? 'ไม่พบเครื่องที่ยืมอยู่ตามคำค้น' : 'ไม่มีเครื่องที่มีสถานะยืมอยู่';

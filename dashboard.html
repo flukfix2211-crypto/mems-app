@@ -627,7 +627,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     <div class="card">
       <div class="card-body">
         <div class="search-row">
-          <input type="text" id="searchToolInput" placeholder="ค้นหาชื่อเครื่อง หรือหมายเลข เช่น C2, Infusion Pump, 15…" oninput="renderSearchToolResults()" autocomplete="off">
+          <input type="text" id="searchToolInput" placeholder="เช่น High Flow 15, C2 No.27 หรือ HF 59" oninput="renderSearchToolResults()" autocomplete="off">
         </div>
         <div id="searchToolCount" style="font-size:12px;color:var(--muted);margin:8px 0"></div>
         <div id="searchToolBody"></div>
@@ -1007,6 +1007,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <script src="vendor/supabase.js"></script>
 <script src="vendor/jspdf.umd.min.js"></script>
 <script src="vendor/jspdf.plugin.autotable.min.js"></script>
+<script src="equipment-search.js?v=20261203-1"></script>
 <script src="supabase-client.js?v=20261117-return-checks-2"></script>
 <script src="auth.js?v=20261118-staff-defaults"></script>
 <script src="unkeyed-statistics.js?v=20261203-search-return-1"></script>
@@ -1094,10 +1095,8 @@ function renderSearchToolResults() {
     return;
   }
 
-  const matches = equipStatus
-    .filter(e => e.equipment)
-    .filter(e => String(e.equipment).toLowerCase().includes(q) || String(e.number || '').toLowerCase().includes(q))
-    .sort((a, b) => String(a.equipment).localeCompare(String(b.equipment), 'th') || String(a.number || '').localeCompare(String(b.number || '')));
+  const matches = memsSearchEquipment(equipStatus.filter(e => e.equipment), q,
+    e => ({ equipment: e.equipment, number: e.number, text: [e.ward, e.borrowedBy] }));
 
   countEl.textContent = 'พบ ' + matches.length + ' รายการ';
   if (!matches.length) {
@@ -1353,11 +1352,8 @@ function renderPrepareHistoryTable() {
   const body = document.getElementById('prepHistBody');
   const cnt = document.getElementById('prepHistCount');
   const query = String(document.getElementById('prepHistSearch')?.value || '').trim().toLocaleLowerCase('th-TH');
-  const terms = query.split(/\s+/).filter(Boolean);
-  const items = prepareHistoryItems.filter(item => {
-    const text = `${item.equipment || ''} ${item.number ?? ''}`.toLocaleLowerCase('th-TH');
-    return terms.every(term => text.includes(term));
-  });
+  const search = memsCreateEquipmentSearch(query);
+  const items = prepareHistoryItems.filter(item => search.matches({ equipment: item.equipment, number: item.number }));
   if (cnt) cnt.textContent = query
     ? 'พบ ' + items.length + ' จากทั้งหมด ' + prepareHistoryItems.length + ' รายการ'
     : 'ทั้งหมด ' + items.length + ' รายการ';
@@ -2621,7 +2617,11 @@ function classifyAction(action) {
 function renderTable() {
   const q = document.getElementById('searchInput').value.trim().toLowerCase();
   let rows = filteredRecords;
-  if (q) rows = rows.filter(r => Object.values(r).some(v => String(v).toLowerCase().includes(q)));
+  if (q) {
+    const search = memsCreateEquipmentSearch(q);
+    rows = rows.filter(r => search.matches({ equipment: r['ชื่อเครื่อง'], number: r['หมายเลขเครื่อง'],
+      text: [r['ตึก/Ward'], r['ชื่อผู้ยืม'], r['ประเภท (ยืม/คืน)'], r['เวร'], r['หมายเหตุ']] }));
+  }
   const total = rows.length;
   const start = currentPage * PAGE_SIZE;
   const paged = rows.slice(start, start + PAGE_SIZE);
