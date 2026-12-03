@@ -481,15 +481,16 @@
   }
 
   function renderQueue() {
-    const query = get("calQueueSearch").value.trim().toLowerCase();
+    const query = get("calQueueSearch").value.trim();
+    const search = memsCreateEquipmentSearch(query);
     const department = get("calQueueDepartment").value;
     const method = get("calQueueType").value;
     const groupKey = get("calQueueGroup").value;
     const groupOf = tool => groupKey === "department" ? tool.department : typeNames[tool.method];
     const matches = tools.filter(tool => (!department || tool.department === department)
       && (!method || tool.method === method)
-      && [tool.tool_code, tool.inventory_no, tool.name, tool.manufacturer, tool.model]
-        .some(value => String(value ?? "").toLowerCase().includes(query)));
+      && search.matches({ equipment: tool.name, identifiers: [tool.tool_code, tool.inventory_no, tool.serial_number],
+        text: [tool.department, tool.manufacturer, tool.model] }));
     matches.sort((left, right) => groupOf(left).localeCompare(groupOf(right), "th")
       || left.name.localeCompare(right.name, "th") || left.tool_code.localeCompare(right.tool_code, "th"));
 
@@ -614,8 +615,9 @@
 
   function renderRegisteredTools() {
     const term = get("calRegisteredSearch").value.trim().toLowerCase();
-    const matches = registeredTools.filter(tool => [tool.tool_code, tool.name, tool.department]
-      .some(value => value.toLowerCase().includes(term)));
+    const search = memsCreateEquipmentSearch(term);
+    const matches = registeredTools.filter(tool => search.matches({ equipment: tool.name,
+      identifiers: [tool.tool_code, tool.inventory_no, tool.serial_number], text: [tool.department] }));
     const list = get("calRegisteredList");
     list.replaceChildren();
     for (const tool of matches.slice(registeredPage * pageSize, (registeredPage + 1) * pageSize)) {
@@ -723,7 +725,9 @@
       .order("calibrated_on", { ascending: false }).order("id", { ascending: false });
     if (criteria.department) query = query.eq("department", criteria.department);
     if (criteria.equipmentType) query = query.eq("equipment_type", criteria.equipmentType);
-    if (criteria.search) query = query.ilike("search_text", "%" + criteria.search.replace(/[\\%_]/g, char => "\\" + char) + "%");
+    for (const pattern of memsEquipmentSearchPatterns(criteria.search || "")) {
+      query = query.filter("search_text", "imatch", pattern);
+    }
     return query;
   }
 
