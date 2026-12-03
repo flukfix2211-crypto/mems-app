@@ -31,3 +31,15 @@ test('month boundaries use Bangkok and include December rollover', () => {
   assert.equal(context.memsUnkeyedMonthRange(''),null);
   assert.throws(()=>context.memsUnkeyedMonthRange('2026-13'));
 });
+
+test('search-assisted missing returns count once; ordinary staff returns do not count', () => {
+  const data = summarize([], [
+    { ward: 'ER', action: '🟥 คืน', staff_name: 'สมชาย', note: 'หน่วยงานไม่คืนเครื่อง จนท.ศูนย์ สมชาย คืนเครื่องแทน' },
+    { ward: 'ICU', action: '🟥 คืน', staff_name: 'สมชาย', note: 'คืนโดยเจ้าหน้าที่ศูนย์ฯ สมชาย' },
+    { ward: 'ER', action: '🟩 ยืม', staff_name: 'สมชาย', note: 'หน่วยงานไม่คืนเครื่อง จนท.ศูนย์ สมชาย คืนเครื่องแทน' },
+    { ward: 'ICU', action: '🟥 คืน', staff_name: 'สมชาย', note: 'หน่วยงานไม่คืนเครื่อง จนท.ศูนย์ คนอื่น คืนเครื่องแทน' },
+  ]);
+  assert.equal(data.return, 1);
+  assert.equal(data.incidents[0].staff, 'สมชาย');
+  assert.equal(data.wards[0].ward, 'ER');
+});

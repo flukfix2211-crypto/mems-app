@@ -162,6 +162,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <link rel="stylesheet" href="equipment-lifecycle.css?v=20261117-return-checks-2">
 <link rel="stylesheet" href="return-checks-batch.css?v=20261117-1">
 <link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
+<link rel="stylesheet" href="prepare-borrowed-search.css?v=20261203-2">
 </head>
 <body class="mems-operation mems-prepare">
 
@@ -234,6 +235,19 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     <button type="button" class="btn-back" id="refreshReturnChecks">รีเฟรชรายการ</button></div>
     <div id="returnChecksList" aria-live="polite">กำลังโหลดรายการรอตรวจรับ…</div>
   </section>
+
+  <details class="card" id="borrowedSearch">
+    <summary>⌕ ค้นหาเครื่องที่ยืมอยู่</summary>
+    <p class="borrowed-search-help">ค้นหาเครื่องที่หน่วยงานยังไม่ได้กดคืน โดยชื่อเครื่อง หมายเลข หรือหน่วยงาน</p>
+    <div class="borrowed-search-controls">
+      <label for="borrowedSearchInput">ค้นหาเครื่อง
+        <input class="field" type="search" id="borrowedSearchInput" placeholder="เช่น High Flow 59 หรือ ER" autocomplete="off" aria-controls="borrowedSearchResults">
+      </label>
+      <button type="button" id="borrowedSearchRefresh">รีเฟรช</button>
+    </div>
+    <div id="borrowedSearchFeedback" role="status" aria-live="polite"></div>
+    <ul id="borrowedSearchResults" aria-label="เครื่องที่ยังมีสถานะยืม"></ul>
+  </details>
 
   <!-- โหมดการเตรียม -->
   <div class="card prepare-mode-card">
@@ -710,5 +724,6 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <script src="equipment-lifecycle.js?v=20261126-returned-only"></script>
 <script src="mems-controls.js?v=20261117-office-1"></script>
 <script src="return-checks-batch.js?v=20261118-staff-defaults"></script>
+<script src="prepare-borrowed-search.js?v=20261203-2"></script>
 </body>
 </html>
