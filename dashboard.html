@@ -1043,7 +1043,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <script src="vendor/jspdf.umd.min.js"></script>
 <script src="vendor/jspdf.plugin.autotable.min.js"></script>
 <script src="equipment-search.js?v=20261203-1"></script>
-<script src="supabase-client.js?v=20261117-return-checks-2"></script>
+<script src="mems-save-feedback.js?v=1"></script><script src="supabase-client.js?v=20261117-return-checks-2"></script>
 <script src="auth.js?v=20261118-staff-defaults"></script>
 <script src="unkeyed-statistics.js?v=20261203-search-return-1"></script>
 <script src="equipment-photos.js?v=20261023-1"></script>
@@ -1205,7 +1205,7 @@ async function changeWorkloadStaff(select, day, shift) {
   const overridden = data.staffOverrides[day] && Object.prototype.hasOwnProperty.call(data.staffOverrides[day], shift);
   const previous = overridden ? data.staffOverrides[day][shift] : 'auto';
   select.disabled = true;
-  const save = saveWorkloadStaffAssignment(data.month, day, shift, value === 'auto' ? null : value);
+  const save = memsWithSaveFeedback(() => saveWorkloadStaffAssignment(data.month, day, shift, value === 'auto' ? null : value));
   wklPendingSaves.add(save);
   document.getElementById('wklPdfBtn').disabled = true;
   try {
@@ -2370,7 +2370,7 @@ async function submitCircuitChange() {
   btn.disabled = true; btn.textContent = '⏳ กำลังบันทึก...';
 
   try {
-    await saveBorrowRecord({
+    await memsWithSaveFeedback(() => saveBorrowRecord({
       action: '🔧 ครบกำหนดเปลี่ยน Circuit',
       shift: detectShiftTH(),
       equipment: _circuitCtx.equip,
@@ -2379,7 +2379,7 @@ async function submitCircuitChange() {
       name: name,
       note: `บันทึกเปลี่ยน Circuit (ยืมมาแล้ว ${_circuitCtx.days} วัน) เริ่มนับใหม่อีก ${OVERDUE_C2_DAYS} วัน`,
       timestamp: changeTimestamp.toISOString()
-    });
+    }));
     closeCircuitModal();
     await loadAll();
     if (currentView === 'kpi') renderKpiAlerts();
@@ -2436,7 +2436,7 @@ async function submitToolTransfer() {
   btn.disabled = true; btn.textContent = '⏳ กำลังบันทึก...';
 
   try {
-    await saveBorrowRecord({
+    await memsWithSaveFeedback(() => saveBorrowRecord({
       action: '🔁 ย้ายวอร์ด',
       shift: detectShiftTH(),
       equipment: _toolTransferCtx.equip,
@@ -2445,7 +2445,7 @@ async function submitToolTransfer() {
       name: name,
       note: 'ย้ายจาก ' + (_toolTransferCtx.fromWard || '—'),
       timestamp: new Date().toISOString()
-    });
+    }));
     closeToolTransferModal();
     await loadAll();
     if (currentView === 'search') renderSearchToolResults();
@@ -2482,7 +2482,7 @@ async function submitToolReturn() {
   btn.disabled = true; btn.textContent = '⏳ กำลังบันทึก...';
 
   try {
-    await saveBorrowRecord({
+    await memsWithSaveFeedback(() => saveBorrowRecord({
       action: '🟥 คืน',
       shift: detectShiftTH(),
       equipment: _toolReturnCtx.equip,
@@ -2490,7 +2490,7 @@ async function submitToolReturn() {
       ward: _toolReturnCtx.ward,
       name: name,
       timestamp: new Date().toISOString()
-    });
+    }));
     closeToolReturnModal();
     await loadAll();
     if (currentView === 'search') renderSearchToolResults();
@@ -2862,7 +2862,7 @@ async function saveEdit() {
       update.record_date = dateStr;
       update.recorded_at = newRecordedAt.toISOString();
     }
-    const { error } = await supabase.from('borrow_records').update(update).eq('id', editRowIndex);
+    const { error } = await memsWithSaveFeedback(() => supabase.from('borrow_records').update(update).eq('id', editRowIndex));
     if (error) throw error;
 
     closeEditModal();

@@ -399,7 +399,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 
 <script src="vendor/supabase.js"></script>
 <script src="equipment-search.js?v=20261203-1"></script>
-<script src="supabase-client.js?v=20261119-qr-number"></script>
+<script src="mems-save-feedback.js?v=1"></script><script src="supabase-client.js?v=20261119-qr-number"></script>
 <script src="auth.js?v=20261118-staff-defaults"></script>
 <script>
   const ASSET_LABEL_EQUIPS = new Set(['Defibrillator', 'เครื่องมืออื่นๆ']);
@@ -685,7 +685,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     const autoBorrow = reason === 'หน่วยงานนำเครื่องไปไม่คีย์ยืมเครื่อง';
     try {
       if (autoBorrow) {
-        const { data, error } = await supabase.rpc('mems_borrow_unrecorded_preparation', { preparation_id: rowIndex });
+        const { data, error } = await memsWithSaveFeedback(() => supabase.rpc('mems_borrow_unrecorded_preparation', { preparation_id: rowIndex }));
         if (error) throw error;
         notifyTelegram({ type: 'borrow_return', record: data });
         toast('✅ บันทึกยืมอัตโนมัติแล้ว');
@@ -722,9 +722,9 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <script src="site-footer.js?v=1.1"></script>
 <script src="mascot.js?v=20261117-office-1"></script>
 <script src="equipment-photos.js?v=20261023-1"></script>
-<script src="equipment-lifecycle.js?v=20261203-all-ready-types"></script>
+<script src="equipment-lifecycle.js?v=20261204-save-feedback-1"></script>
 <script src="mems-controls.js?v=20261117-office-1"></script>
-<script src="return-checks-batch.js?v=20261118-staff-defaults"></script>
-<script src="prepare-borrowed-search.js?v=20261203-3"></script>
+<script src="return-checks-batch.js?v=20261204-save-feedback-1"></script>
+<script src="prepare-borrowed-search.js?v=20261204-save-feedback-1"></script>
 </body>
 </html>

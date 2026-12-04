@@ -73,6 +73,7 @@ function returnContext(overrides = {}) {
     memsHasPermission: p => !!p?.active,
     fetchEquipmentStatusForMachine: async () => ({ ...item, isBorrowed: true }),
     saveBorrowRecord: async row => { writes.push(row); return { row: 123 }; },
+    memsWithSaveFeedback: work => work(),
     detectShiftTH: () => 'เวรเช้า',
     ...overrides,
   });

@@ -82,7 +82,7 @@ async function memsShowBorrowedReturnDialog(item) {
       options.disabled = cancel.disabled = accept.disabled = true;
       feedback.textContent = 'กำลังบันทึกการคืนเครื่อง…';
       try {
-        await memsReturnBorrowedEquipment(item, selected.value, profile);
+        await memsWithSaveFeedback(() => memsReturnBorrowedEquipment(item, selected.value, profile));
         finish(true);
       } catch (error) {
         feedback.textContent = 'คืนเครื่องไม่สำเร็จ: ' + (error.message || error);

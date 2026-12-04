@@ -457,10 +457,10 @@ function memsConfirmUnreturnedEquipment(items) {
     if (!retry || retry.signature !== signature)
       retry = { signature, id: crypto.randomUUID() };
     try {
-      await saveEquipmentBatch(mode, items, ward, name, {
+      await memsWithSaveFeedback(() => saveEquipmentBatch(mode, items, ward, name, {
         ...options,
         requestId: retry.id,
-      });
+      }));
       retry = null;
       selected.clear();
       if (isPrepare) {
