@@ -1142,7 +1142,8 @@ function setAction(a) {
   if (typeof memsSyncQrScanCard === 'function') memsSyncQrScanCard(a);
   document.querySelectorAll('.action-btn').forEach(b => b.classList.remove('active'));
   document.querySelector('.action-btn.' + a).classList.add('active');
-  document.body.className = 'mode-' + a;
+  document.body.classList.toggle('mode-borrow', a === 'borrow');
+  document.body.classList.toggle('mode-return', a === 'return');
   // โหมดยืม: ซ่อนช่องกรอกเลขเอง (ยืมได้เฉพาะเครื่องที่เตรียมไว้)
   if (a === 'borrow') {
     document.getElementById('normalNumCard').style.display = 'none';
@@ -1897,7 +1898,7 @@ function resetForm() {
   const pb = document.getElementById('preparedBanner');
   if (pb) { pb.style.display = 'none'; pb.innerHTML = ''; }
   setShift(detectShift()); // re-detect shift after reset
-  document.body.className = '';
+  document.body.classList.remove('mode-borrow', 'mode-return');
   const btn = document.getElementById('submitBtn');
   btn.disabled   = false;
   btn.textContent = 'บันทึกรายการ';
@@ -1993,6 +1994,21 @@ function resetForm() {
 <script src="receipt-mascot.js?v=20261117-office-1"></script>
 <script src="mascot.js?v=20261117-office-1"></script>
 <script src="equipment-lifecycle.js?v=20261126-returned-only"></script>
+<script>
+  // The shared lifecycle script moves the fixed action out of the form.
+  // Return it to the form only while the portrait kiosk layout is active.
+  (() => {
+    const kiosk = window.matchMedia('screen and (orientation: portrait) and (min-width: 650px) and (min-height: 900px)');
+    const bar = document.querySelector('.submit-bar');
+    const anchor = document.querySelector('.mems-borrow-submit-spacer');
+    const place = () => {
+      if (kiosk.matches) anchor.after(bar);
+      else if (bar.parentElement !== document.body) document.body.append(bar);
+    };
+    kiosk.addEventListener('change', place);
+    place();
+  })();
+</script>
 <script src="mems-controls.js?v=20261117-office-1"></script>
 </body>
 </html>
