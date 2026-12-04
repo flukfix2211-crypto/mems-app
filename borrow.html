@@ -654,6 +654,37 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
 <style id="mems-borrow-kiosk-layout">
 .mems-kiosk-refresh { display: none; }
+.mems-kiosk-refresh-status {
+  position: fixed;
+  inset: 0;
+  z-index: 12000;
+  display: grid;
+  place-items: center;
+  background: rgba(20, 43, 64, .16);
+}
+.mems-kiosk-refresh-status[hidden] { display: none; }
+.mems-kiosk-refresh-indicator {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: #fff;
+  color: #142b40;
+  box-shadow: 0 4px 16px rgba(20, 43, 64, .18);
+}
+.mems-kiosk-refresh-spinner {
+  width: 22px;
+  height: 22px;
+  border: 3px solid #d5e4eb;
+  border-top-color: #0a6478;
+  border-radius: 50%;
+  animation: mems-kiosk-refresh-spin .65s linear infinite;
+}
+@keyframes mems-kiosk-refresh-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .mems-kiosk-refresh-spinner { animation: none; }
+}
 
 @media screen and (orientation: portrait) and (min-width: 650px) and (min-height: 900px) {
   body.mems-borrow.mems-has-site-footer { min-height: 100dvh; }
@@ -748,8 +779,14 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     padding:6px 14px;border-radius:20px;
     font-size:14px;font-weight:700;
   "></div>
-  <button type="button" class="mems-kiosk-refresh" onclick="if (!document.getElementById('submitBtn').disabled) window.location.reload()">รีเฟรชหน้าจอ</button>
+  <button type="button" class="mems-kiosk-refresh" id="memsKioskRefresh">รีเฟรชหน้าจอ</button>
 </header>
+<div id="memsKioskRefreshStatus" class="mems-kiosk-refresh-status" role="status" aria-live="polite" hidden>
+  <div class="mems-kiosk-refresh-indicator">
+    <span class="mems-kiosk-refresh-spinner" aria-hidden="true"></span>
+    <span>กำลังรีเฟรชหน้าจอ…</span>
+  </div>
+</div>
 
 <!-- ====== CONTENT ====== -->
 <div class="content">
@@ -2007,6 +2044,20 @@ function resetForm() {
     };
     kiosk.addEventListener('change', place);
     place();
+  })();
+</script>
+<script>
+  (() => {
+    const refresh = document.getElementById('memsKioskRefresh');
+    const status = document.getElementById('memsKioskRefreshStatus');
+    const submit = document.getElementById('submitBtn');
+    refresh.addEventListener('click', () => {
+      if (refresh.disabled || submit.disabled) return;
+      refresh.disabled = true;
+      submit.disabled = true;
+      status.hidden = false;
+      window.setTimeout(() => window.location.reload(), 350);
+    });
   })();
 </script>
 <script src="mems-controls.js?v=20261117-office-1"></script>
