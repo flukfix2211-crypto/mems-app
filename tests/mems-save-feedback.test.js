@@ -26,7 +26,7 @@ function setup({ popover = true, failure = false } = {}) {
   }};
   runInNewContext(source, { window, document, URL,
     clearTimeout: id => timers.delete(id),
-    setTimeout: (fn, ms) => { assert.equal(ms, 150); const id = ++tick; timers.set(id, fn); return id; }
+    setTimeout: (fn, ms) => { assert.equal(ms, 3000); const id = ++tick; timers.set(id, fn); return id; }
   });
   return { save: window.memsWithSaveFeedback, timers, head, body, show() {
     for (const [id,run] of timers) { timers.delete(id); run(); }

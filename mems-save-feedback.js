@@ -59,7 +59,7 @@
   window.memsWithSaveFeedback = async function (save) {
     pending++;
     // Fast saves should finish without a flash; the actual write never waits for this timer.
-    if (pending === 1) timer = setTimeout(show, 150);
+    if (pending === 1) timer = setTimeout(show, 3000);
     try {
       return await save();
     } finally {
