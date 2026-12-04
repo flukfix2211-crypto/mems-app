@@ -402,35 +402,37 @@
   }
 
   async function saveCalibrationSignatories() {
-    for (const role of ["tested", "approved"]) {
+    const signers = ["tested", "approved"].map(role => {
       const fields = signerFields[role];
       const name = get(fields.name).value.trim();
       const position = get(fields.position).value.trim();
       if (!name || !position || !signaturePads[fields.pad].hasInk()) {
         throw new Error("กรุณากรอกชื่อ ตำแหน่ง และวาดลายเซ็นของ" + fields.title + "ให้ครบ");
       }
-      const profileId = get(fields.select).value;
-      const profile = { role, name, position, signature_data_url: signaturePads[fields.pad].dataUrl(), updated_at: new Date().toISOString() };
-      let savedProfile;
-      if (profileId === "__new__") {
-        const { data, error } = await memsWithSaveFeedback(() => supabase.from("mems_calibration_signer_profiles").insert(profile).select("id").single());
-        if (error) throw error;
-        savedProfile = data;
-      } else {
-        const { data, error } = await memsWithSaveFeedback(() => supabase.from("mems_calibration_signer_profiles").update(profile)
-          .eq("id", profileId).select("id").single());
-        if (error) throw error;
-        savedProfile = data;
-      }
-      const { error } = await memsWithSaveFeedback(() => supabase.from("mems_calibration_signer_preferences").upsert({
+      return {
         role,
-        profile_id: savedProfile.id,
-        offset_x_mm: Number(get(fields.x).value),
-        offset_y_mm: Number(get(fields.y).value),
-        updated_at: new Date().toISOString()
-      }, { onConflict: "role" }));
-      if (error) throw error;
-    }
+        profileId: get(fields.select).value,
+        profile: { role, name, position, signature_data_url: signaturePads[fields.pad].dataUrl(), updated_at: new Date().toISOString() },
+        offsetX: Number(get(fields.x).value),
+        offsetY: Number(get(fields.y).value),
+      };
+    });
+    await memsWithSaveFeedback(async () => {
+      for (const { role, profileId, profile, offsetX, offsetY } of signers) {
+        const profiles = supabase.from("mems_calibration_signer_profiles");
+        const query = profileId === "__new__" ? profiles.insert(profile) : profiles.update(profile).eq("id", profileId);
+        const { data: savedProfile, error: profileError } = await query.select("id").single();
+        if (profileError) throw profileError;
+        const { error } = await supabase.from("mems_calibration_signer_preferences").upsert({
+          role,
+          profile_id: savedProfile.id,
+          offset_x_mm: offsetX,
+          offset_y_mm: offsetY,
+          updated_at: new Date().toISOString()
+        }, { onConflict: "role" });
+        if (error) throw error;
+      }
+    });
     await loadCalibrationSignatories();
     get("calSignerDialog").close();
     notify("บันทึกผู้ลงนามและตำแหน่งลายเซ็นแล้ว · เลือกใช้รายชื่อเดิมหรือเพิ่มรายชื่อใหม่ได้");
