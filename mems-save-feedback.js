@@ -3,6 +3,7 @@
   'use strict';
   const source = document.currentScript?.src || document.baseURI;
   const mascotUrl = new URL('img/mascot/mascot-idle.png', source).href;
+  const spriteUrl = new URL('img/mascot/mascot-walk-v2.webp', source).href;
   let pending = 0;
   let popup;
   let shownAsPopover = false;
@@ -20,15 +21,41 @@
           text-align: center; pointer-events: none; font: 700 16px/1.4 Sarabun, sans-serif;
         }
         .mems-save-popup[hidden] { display: none !important; }
-        .mems-save-popup img {
-          display: block; width: 64px; height: 66px; object-fit: contain; margin: 0 auto 4px;
-          animation: mems-saving-mascot .75s ease-in-out infinite alternate;
+        .mems-save-track {
+          position: relative; width: 156px; height: 62px; overflow: hidden; margin: 0 auto 5px;
+        }
+        .mems-save-track img {
+          display: block; width: 58px; height: 62px; margin: 0 auto; object-fit: contain;
+        }
+        .mems-save-runner {
+          display: none; position: absolute; inset: 0 auto 0 calc(50% - 29px);
+          width: 58px; height: 62px; background-repeat: no-repeat; background-size: 400% 200%;
         }
         .mems-save-popup::backdrop { pointer-events: none; background: transparent; }
-        @keyframes mems-saving-mascot {
-          from { transform: translateY(0); } to { transform: translateY(-5px); }
+        @media (prefers-reduced-motion: no-preference) {
+          .mems-save-track.has-run-sprite img { visibility: hidden; }
+          .mems-save-track.has-run-sprite .mems-save-runner {
+            display: block;
+            animation: mems-save-run-frames .48s steps(1, end) infinite, mems-save-run-lane 1.15s linear infinite;
+          }
         }
-        @media (prefers-reduced-motion: reduce) { .mems-save-popup img { animation: none; } }
+        @keyframes mems-save-run-frames {
+          0%, 100% { background-position: 0 0; }
+          12.5% { background-position: 33.3333% 0; }
+          25% { background-position: 66.6667% 0; }
+          37.5% { background-position: 100% 0; }
+          50% { background-position: 0 100%; }
+          62.5% { background-position: 33.3333% 100%; }
+          75% { background-position: 66.6667% 100%; }
+          87.5% { background-position: 100% 100%; }
+        }
+        @keyframes mems-save-run-lane {
+          0% { transform: translateX(-43px) scaleX(1); }
+          49.99% { transform: translateX(43px) scaleX(1); }
+          50% { transform: translateX(43px) scaleX(-1); }
+          99.99% { transform: translateX(-43px) scaleX(-1); }
+          100% { transform: translateX(-43px) scaleX(1); }
+        }
       `;
       document.head.append(style);
       popup = document.createElement('div');
@@ -41,9 +68,21 @@
       image.src = mascotUrl;
       image.alt = '';
       image.addEventListener('error', () => { image.remove(); }, { once: true });
+      const track = document.createElement('div');
+      track.className = 'mems-save-track';
+      track.setAttribute('aria-hidden', 'true');
+      const runner = document.createElement('span');
+      runner.className = 'mems-save-runner';
+      track.append(image, runner);
+      const sprite = new Image();
+      sprite.addEventListener('load', () => {
+        runner.style.backgroundImage = 'url("' + spriteUrl + '")';
+        track.classList.add('has-run-sprite');
+      }, { once: true });
+      sprite.src = spriteUrl;
       const text = document.createElement('span');
       text.textContent = 'กำลังบันทึก…';
-      popup.append(image, text);
+      popup.append(track, text);
       document.body.append(popup);
     }
 
