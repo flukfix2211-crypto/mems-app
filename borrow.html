@@ -652,6 +652,37 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <link rel="stylesheet" href="borrow-success.css?v=20261027-mascot-1">
 <link rel="stylesheet" href="equipment-lifecycle.css?v=20261022-return-type-original-rows-2">
 <link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
+<style id="mems-borrow-kiosk-layout">
+.mems-kiosk-refresh { display: none; }
+
+@media screen and (orientation: portrait) and (min-width: 650px) and (min-height: 900px) {
+  body.mems-borrow.mems-has-site-footer { min-height: 100dvh; }
+  body.mems-borrow > .content { padding-bottom: 24px !important; }
+  body.mems-borrow .mems-borrow-submit-spacer { display: none; }
+  body.mems-borrow .submit-bar {
+    position: static;
+    padding: 0;
+    background: transparent !important;
+  }
+  body.mems-borrow .submit-bar #submitBtn { max-width: none; }
+  body.mems-borrow > .site-footer--with-sticky-action { margin-bottom: 0; }
+  body.mems-borrow .mems-kiosk-refresh {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: max-content;
+    min-height: 54px;
+    margin: 14px 0 0 auto;
+    padding: 0 20px;
+    border: 2px solid #fff;
+    border-radius: 12px;
+    background: #fff;
+    color: #142b40;
+    font: 800 18px var(--mems-font-family, Sarabun, sans-serif);
+    cursor: pointer;
+  }
+}
+</style>
 </head>
 <body class="mems-operation mems-borrow">
 
@@ -717,6 +748,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     padding:6px 14px;border-radius:20px;
     font-size:14px;font-weight:700;
   "></div>
+  <button type="button" class="mems-kiosk-refresh" onclick="if (!document.getElementById('submitBtn').disabled &amp;&amp; confirm('รีเฟรชหน้าจอหรือไม่? รายการที่ยังไม่ได้บันทึกจะหายไป')) window.location.reload()">รีเฟรชหน้าจอ</button>
 </header>
 
 <!-- ====== CONTENT ====== -->
@@ -974,7 +1006,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     </details>
   </div>
 
-  <div style="height:80px"></div>
+  <div class="mems-borrow-submit-spacer" style="height:80px"></div>
 
 <!-- ====== SUBMIT BAR ====== -->
 <div class="submit-bar">
