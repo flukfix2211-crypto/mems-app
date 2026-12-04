@@ -20,7 +20,7 @@
     if(!name||!position)throw new Error('กรอกชื่อผู้ปฏิบัติงานและตำแหน่งก่อนบันทึกรายชื่อ');
     $('saveOperator').disabled=true;
     try {
-      const {data,error}=await supabase.rpc('save_mems_report_operator',{operator_name:name,operator_position:position});
+      const {data,error}=await memsWithSaveFeedback(() => supabase.rpc('save_mems_report_operator',{operator_name:name,operator_position:position}));
       if(error)throw error;
       await loadOperators(data.id);
       $('operatorStatus').textContent='บันทึก '+name+' · '+position+' แล้ว เลือกใช้ครั้งต่อไปได้';
@@ -162,7 +162,7 @@
     if(!pending)pending={id:requestId(),items:JSON.parse(JSON.stringify(reviewed))};
     busy=true;lock(true);$('saveReports').disabled=true;notice('กำลังบันทึกทั้งชุด…');
     try{
-      const {data,error}=await supabase.rpc('save_mems_report_batch',{request_id:pending.id,batch_payload:pending.items});
+      const {data,error}=await memsWithSaveFeedback(() => supabase.rpc('save_mems_report_batch',{request_id:pending.id,batch_payload:pending.items}));
       if(error)throw error;
       if(!Array.isArray(data)||data.length!==pending.items.length||data.some((r,i)=>r.id!==pending.items[i].id||r.batch_id!==pending.id))throw new Error('ยังยืนยันผลบันทึกไม่ได้');
       savedRows=data;pending=null;reviewed=null;$('reviewPanel').hidden=true;$('savedPanel').hidden=false;
@@ -211,7 +211,7 @@
     profile=await memsGuard('pm_reports');if(!profile)return;
     $('reportDate').value=today();
     const enabled=await loadSettings();await loadAssets();if(enabled){await loadOperators();await loadToolTypes();await loadBrandModels();}await loadWards();startNew();if(enabled)notice('พร้อมใช้งาน · บันทึกชุดงานและสร้าง PDF ใน MEMs ได้ทันที');
-    $('saveSettings').onclick=guard(async()=>{const {error}=await supabase.from('mems_report_settings').update({enabled:$('pmEnabled').checked,updated_by:profile.id,updated_at:new Date().toISOString()}).eq('id',true);if(error)throw error;if(await loadSettings()){await loadOperators();await loadToolTypes();await loadBrandModels();renderMachines();}});
+    $('saveSettings').onclick=guard(async()=>{const {error}=await memsWithSaveFeedback(() => supabase.from('mems_report_settings').update({enabled:$('pmEnabled').checked,updated_by:profile.id,updated_at:new Date().toISOString()}).eq('id',true));if(error)throw error;if(await loadSettings()){await loadOperators();await loadToolTypes();await loadBrandModels();renderMachines();}});
     $('savedOperator').onchange=()=>{const selected=operators.find(p=>p.id===$('savedOperator').value);if(selected){$('operator').value=selected.name;$('operatorPosition').value=selected.position;}else{$('operator').value='';$('operatorPosition').value='';}invalidate();};
     $('saveOperator').onclick=guard(saveOperator);
     $('operator').addEventListener('input',()=>{$('savedOperator').value='';});
@@ -263,9 +263,9 @@
       notice('คัดลอกผลตรวจ ประเภท ยี่ห้อ และรุ่นไปอีก '+(rows.length-1)+' เครื่องแล้ว · ตรวจผลจริงของทุกเครื่องก่อนยืนยันบันทึก · หมายเหตุและวัสดุที่เปลี่ยนยังแยกรายเครื่อง');
     });
     $('closeBrandModel').onclick=()=>$('brandModelModal').close();
-    $('brandModelForm').onsubmit=guard(async event=>{event.preventDefault();const brand=$('brandModelBrand').value.trim(),model=$('brandModelModel').value.trim();if(!brand)throw new Error('กรอกยี่ห้อก่อนบันทึก');$('saveBrandModel').disabled=true;try{const {data,error}=await supabase.rpc('save_mems_report_brand_model',{brand_name:brand,model_name:model});if(error)throw error;await loadBrandModels();if(rows[brandModelTarget]){const row=rows[brandModelTarget];if(row.brand!==data.brand)row.model='';row.brand=data.brand;if(data.model)row.model=data.model;}invalidate();renderMachines(brandModelTarget);$('brandModelModal').close();notice('บันทึก '+data.brand+(data.model?' · '+data.model:'')+' ไว้เลือกใช้ครั้งต่อไปแล้ว');}finally{$('saveBrandModel').disabled=false;}});
+    $('brandModelForm').onsubmit=guard(async event=>{event.preventDefault();const brand=$('brandModelBrand').value.trim(),model=$('brandModelModel').value.trim();if(!brand)throw new Error('กรอกยี่ห้อก่อนบันทึก');$('saveBrandModel').disabled=true;try{const {data,error}=await memsWithSaveFeedback(() => supabase.rpc('save_mems_report_brand_model',{brand_name:brand,model_name:model}));if(error)throw error;await loadBrandModels();if(rows[brandModelTarget]){const row=rows[brandModelTarget];if(row.brand!==data.brand)row.model='';row.brand=data.brand;if(data.model)row.model=data.model;}invalidate();renderMachines(brandModelTarget);$('brandModelModal').close();notice('บันทึก '+data.brand+(data.model?' · '+data.model:'')+' ไว้เลือกใช้ครั้งต่อไปแล้ว');}finally{$('saveBrandModel').disabled=false;}});
     $('closeToolType').onclick=()=>$('toolTypeModal').close();
-    $('toolTypeForm').onsubmit=guard(async event=>{event.preventDefault();const name=$('toolTypeName').value.trim();if(!name)throw new Error('กรอกชื่อประเภทเครื่อง');$('saveToolType').disabled=true;try{const {data,error}=await supabase.rpc('save_mems_report_tool_type',{type_name:name});if(error)throw error;await loadToolTypes();if(rows[toolTypeTarget])rows[toolTypeTarget].tool_type=data.name;invalidate();renderMachines(toolTypeTarget);$('toolTypeModal').close();notice('บันทึกประเภท '+data.name+' แล้ว เลือกใช้ได้ในชุดงานครั้งต่อไป');}finally{$('saveToolType').disabled=false;}});
+    $('toolTypeForm').onsubmit=guard(async event=>{event.preventDefault();const name=$('toolTypeName').value.trim();if(!name)throw new Error('กรอกชื่อประเภทเครื่อง');$('saveToolType').disabled=true;try{const {data,error}=await memsWithSaveFeedback(() => supabase.rpc('save_mems_report_tool_type',{type_name:name}));if(error)throw error;await loadToolTypes();if(rows[toolTypeTarget])rows[toolTypeTarget].tool_type=data.name;invalidate();renderMachines(toolTypeTarget);$('toolTypeModal').close();notice('บันทึกประเภท '+data.name+' แล้ว เลือกใช้ได้ในชุดงานครั้งต่อไป');}finally{$('saveToolType').disabled=false;}});
     $('saveReports').onclick=guard(save);$('startNew').onclick=startNew;$('savedPdf').onclick=guard(()=>pdf(savedRows,$('savedPdf')));
     $('newTab').onclick=()=>tabs(false);$('historyTab').onclick=guard(async()=>{tabs(true);page=0;await history();});
     $('historyFilters').onsubmit=guard(async event=>{event.preventDefault();page=0;await history();});$('refreshHistory').onclick=guard(history);

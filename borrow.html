@@ -1068,7 +1068,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 </div>
 
 <script src="vendor/supabase.js"></script>
-<script src="supabase-client.js?v=20261119-qr-number"></script>
+<script src="mems-save-feedback.js?v=1"></script><script src="supabase-client.js?v=20261119-qr-number"></script>
 <script src="auth.js"></script>
 <script src="borrow-qr.js?v=20261119-qr-prepared-ward"></script>
 <script src="mems-clock.js?v=20260924-clock-status-1"></script>
@@ -1834,7 +1834,7 @@ async function submitTransfer() {
   };
 
   try {
-    await saveBorrowRecord(payload);
+    await memsWithSaveFeedback(() => saveBorrowRecord(payload));
     const movedEquip = tfCtx.equip, movedNum = tfCtx.num;
     closeTransferModal();
     allEquipStatus = null;
@@ -2030,7 +2030,7 @@ function resetForm() {
 <script src="site-footer.js?v=1.1"></script>
 <script src="receipt-mascot.js?v=20261117-office-1"></script>
 <script src="mascot.js?v=20261117-office-1"></script>
-<script src="equipment-lifecycle.js?v=20261126-returned-only"></script>
+<script src="equipment-lifecycle.js?v=20261204-save-feedback-1"></script>
 <script>
   // The shared lifecycle script moves the fixed action out of the form.
   // Return it to the form only while the portrait kiosk layout is active.

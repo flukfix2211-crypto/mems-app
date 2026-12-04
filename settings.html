@@ -385,7 +385,7 @@ body{background:#0c6173!important;background-image:none!important}
 
 
 <script src="vendor/supabase.js"></script>
-<script src="supabase-client.js?v=20261117-return-checks-1"></script>
+<script src="mems-save-feedback.js?v=1"></script><script src="supabase-client.js?v=20261117-return-checks-1"></script>
 <script src="auth.js?v=calibration-1"></script>
 <script>
 let allUsers = [];
@@ -419,7 +419,7 @@ async function toggleReturnReceiptFeature() {
   const next = !returnReceiptFeatureEnabled;
   renderReturnReceiptFeatureSetting(true);
   try {
-    returnReceiptFeatureEnabled = await saveReturnReceiptEnabled(next);
+    returnReceiptFeatureEnabled = await memsWithSaveFeedback(() => saveReturnReceiptEnabled(next));
     renderReturnReceiptFeatureSetting(false);
     toast(returnReceiptFeatureEnabled ? '✅ เปิดใช้งานตรวจและยืนยันการคืนเครื่อง แล้ว' : '⏸️ ปิดใช้งานตรวจและยืนยันการคืนเครื่อง แล้ว');
   } catch (err) {
@@ -462,7 +462,7 @@ async function toggleQrFeature() {
   const next = !qrFeatureEnabled;
   renderQrFeatureSetting(true);
   try {
-    qrFeatureEnabled = await saveQrScannerEnabled(next);
+    qrFeatureEnabled = await memsWithSaveFeedback(() => saveQrScannerEnabled(next));
     renderQrFeatureSetting(false);
     toast(qrFeatureEnabled ? '✅ เปิดใช้งานสแกน QR แล้ว' : '⏸️ ปิดใช้งานสแกน QR แล้ว');
   } catch (err) {
@@ -514,7 +514,7 @@ async function toggleReadyEquipmentFeature() {
   const next = !readyEquipmentSettings.enabled;
   renderReadyEquipmentSettings(MEMS_READY_EQUIPMENT_MASTER_SETTING_ID);
   try {
-    readyEquipmentSettings.enabled = await saveReadyEquipmentSetting(MEMS_READY_EQUIPMENT_MASTER_SETTING_ID, next);
+    readyEquipmentSettings.enabled = await memsWithSaveFeedback(() => saveReadyEquipmentSetting(MEMS_READY_EQUIPMENT_MASTER_SETTING_ID, next));
     renderReadyEquipmentSettings(null);
     toast(readyEquipmentSettings.enabled ? '✅ เปิดใช้งานเครื่องแนะนำแล้ว' : '⏸️ ปิดใช้งานเครื่องแนะนำแล้ว');
   } catch (error) {
@@ -531,7 +531,7 @@ async function toggleReadyEquipmentType(typeKey) {
   const next = readyEquipmentSettings.equipment[type.key] === false;
   renderReadyEquipmentSettings(id);
   try {
-    readyEquipmentSettings.equipment[type.key] = await saveReadyEquipmentSetting(id, next);
+    readyEquipmentSettings.equipment[type.key] = await memsWithSaveFeedback(() => saveReadyEquipmentSetting(id, next));
     renderReadyEquipmentSettings(null);
     toast(readyEquipmentSettings.equipment[type.key] ? '✅ เปิด ' + type.name + ' แล้ว' : '⏸️ ปิด ' + type.name + ' แล้ว');
   } catch (error) {
@@ -658,13 +658,13 @@ async function submitUserModal() {
       const password = document.getElementById('fPassword').value;
       if (!/^[a-z0-9._-]{3,32}$/.test(username)) throw new Error('ชื่อผู้ใช้ต้องเป็นตัวพิมพ์เล็ก a-z, 0-9, จุด/ขีด ยาว 3-32 ตัว');
       if (password.length < 10) throw new Error('รหัสผ่านต้องอย่างน้อย 10 ตัวอักษร');
-      await memsUserAdminCall({
+      await memsWithSaveFeedback(() => memsUserAdminCall({
         action: 'create',
         username, password, display_name: displayName,
         role: modalRole,
         can_transfer_ward: document.getElementById('fCanTransferWard').checked,
         permissions: modalRole === 'admin' ? [] : getCheckedPerms()
-      });
+      }));
       toast('✅ เพิ่มบัญชี ' + username + ' แล้ว');
       closeUserModal();
       loadUsers();
@@ -672,14 +672,14 @@ async function submitUserModal() {
       btn.disabled = false; btn.textContent = origText;
       return;
     } else {
-      await memsUserAdminCall({
+      await memsWithSaveFeedback(() => memsUserAdminCall({
         action: 'update',
         user_id: editingUserId,
         display_name: displayName,
         role: modalRole,
         can_transfer_ward: document.getElementById('fCanTransferWard').checked,
         permissions: modalRole === 'admin' ? MEMS_PAGE_KEYS : getCheckedPerms()
-      });
+      }));
       toast('✅ แก้ไขบัญชีแล้ว');
     }
     closeUserModal();
@@ -714,7 +714,7 @@ async function submitResetPassword() {
   btn.disabled = true; btn.textContent = 'กำลังบันทึก…';
   try {
     const u = allUsers.find(x => x.id === passingUserId);
-    await memsUserAdminCall({ action: 'reset_password', user_id: passingUserId, password });
+    await memsWithSaveFeedback(() => memsUserAdminCall({ action: 'reset_password', user_id: passingUserId, password }));
     toast('✅ ตั้งรหัสผ่านใหม่แล้ว');
     closePassModal();
     showPwReveal(u ? u.username : '', password);
@@ -727,7 +727,7 @@ async function submitResetPassword() {
 
 async function toggleActive(id, nextActive) {
   try {
-    await memsUserAdminCall({ action: 'set_active', user_id: id, active: nextActive });
+    await memsWithSaveFeedback(() => memsUserAdminCall({ action: 'set_active', user_id: id, active: nextActive }));
     toast(nextActive ? '✅ เปิดใช้งานบัญชีแล้ว' : '✅ ปิดใช้งานบัญชีแล้ว');
     loadUsers();
   } catch (e) { toast('❌ ' + (e.message || 'เกิดข้อผิดพลาด')); }
