@@ -8,7 +8,8 @@ function setup({ popover = true, failure = false } = {}) {
   const timers = [];
   let now = 0;
   const el = (tag) => ({
-    tag, hidden: true, attrs: {}, kids: [], opened: false,
+    tag, hidden: true, attrs: {}, kids: [], opened: false, style: {},
+    classList: new Set(),
     setAttribute(k,v) { this.attrs[k] = v; },
     removeAttribute(k) { delete this.attrs[k]; },
     append(...children) { this.kids.push(...children); },
@@ -16,7 +17,7 @@ function setup({ popover = true, failure = false } = {}) {
     remove() { this.removed = true; }
   });
   const body = el('body'), head = el('head'), window = {};
-  const document = { body, head, currentScript: { src: 'https://example.test/mems/mems-save-feedback.js?v=3' }, createElement(tag) {
+  const document = { body, head, currentScript: { src: 'https://example.test/mems/mems-save-feedback.js?v=4' }, createElement(tag) {
     const node = el(tag);
     if (popover && tag === 'div') {
       node.showPopover = () => { if (failure) throw Error('not active'); node.opened = true; };
@@ -24,10 +25,12 @@ function setup({ popover = true, failure = false } = {}) {
     }
     return node;
   }};
-  runInNewContext(source, { window, document, URL,
+  let sprite;
+  function Image() { sprite = el('img'); return sprite; }
+  runInNewContext(source, { window, document, URL, Image,
     setTimeout: (fn, ms) => { assert.equal(ms, 3000); timers.push({ fn, at: now + ms }); }
   });
-  return { save: window.memsWithSaveFeedback, head, body, get popup() { return body.kids[0]; },
+  return { save: window.memsWithSaveFeedback, head, body, get sprite() { return sprite; }, get popup() { return body.kids[0]; },
     advance(ms) { now += ms; while (timers[0]?.at <= now) timers.shift().fn(); }
   };
 }
@@ -45,8 +48,14 @@ test('fast writes start and show instantly but retain the popup for three second
   assert.equal(started, true);
   assert.equal(state.popup.hidden, false);
   assert.equal(state.popup.attrs.role,'status');
-  assert.equal(state.popup.kids[0].src,'https://example.test/mems/img/mascot/mascot-idle.png');
+  assert.equal(state.popup.kids[0].kids[0].src,'https://example.test/mems/img/mascot/mascot-idle.png');
   assert.equal(state.popup.kids[1].textContent,'กำลังบันทึก…');
+  assert.equal(state.sprite.src,'https://example.test/mems/img/mascot/mascot-walk-v2.webp');
+  const track = state.popup.kids[0];
+  assert.equal(track.classList.has('has-run-sprite'),false);
+  state.sprite.load();
+  assert.equal(track.classList.has('has-run-sprite'),true);
+  assert.match(track.kids[1].style.backgroundImage,/mascot-walk-v2/);
   state.advance(2999); await flush();
   assert.equal(finished,false);
   assert.equal(state.popup.hidden,false);
@@ -68,7 +77,7 @@ test('slow or overlapping writes keep one popup until both the time and the fina
   assert.equal(state.popup.hidden,false);
   const handled = assert.rejects(b,/write failed/); second.reject(Error('write failed')); await handled;
   assert.equal(state.popup.hidden,true);
-  assert.match(state.head.kids[0].textContent,/prefers-reduced-motion: reduce/);
+  assert.match(state.head.kids[0].textContent,/prefers-reduced-motion: no-preference/);
 });
 test('fallback and early failures still hold the indicator, without replacing the save outcome', async () => {
   for (const options of [{ popover:false }, { failure:true }]) {
@@ -77,8 +86,8 @@ test('fallback and early failures still hold the indicator, without replacing th
     const handled = assert.rejects(p,/fast failure/);
     assert.equal(state.popup.hidden,false);
     assert.equal(state.popup.attrs.popover,undefined);
-    state.popup.kids[0].error();
-    assert.equal(state.popup.kids[0].removed,true);
+    state.popup.kids[0].kids[0].error();
+    assert.equal(state.popup.kids[0].kids[0].removed,true);
     state.advance(3000);
     await handled;
     assert.equal(state.popup.hidden,true);
