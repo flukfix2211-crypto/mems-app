@@ -373,6 +373,19 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
   <link rel="stylesheet" href="mems-auth-theme.css?v=20261117-office-1">
 <link rel="stylesheet" href="unkeyed-statistics.css?v=20261104-dropdown-1">
 <link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
+<style>
+  #homeAssetSummary .dash-ready-count-visual { font: inherit; color: inherit; }
+  #homeAssetSummary .dash-ready-count-accessible {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>
 </head>
 <body class="mems-dashboard">
 
@@ -1873,6 +1886,28 @@ function computeTypeAvailability() {
 }
 
 // HOME: ความพร้อมใช้แยกประเภท + สรุปสถานะครุภัณฑ์ (ชำรุด/ส่งซ่อม)
+let homeReadyTickerPlayed = false;
+
+function animateHomeReadyCount(node, target, format) {
+  if (!node || homeReadyTickerPlayed) return;
+  homeReadyTickerPlayed = true;
+  if (target <= 0 || document.hidden || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+
+  const from = Math.max(0, target - Math.max(3, Math.ceil(target * 0.18)));
+  const duration = 420;
+  let startedAt;
+  node.textContent = format(from);
+  const draw = (time) => {
+    if (!node.isConnected) return;
+    startedAt ??= time;
+    const progress = Math.min(1, (time - startedAt) / duration);
+    const value = progress === 1 ? target : Math.round(from + (target - from) * (1 - (1 - progress) ** 3));
+    node.textContent = format(value);
+    if (progress < 1) window.requestAnimationFrame(draw);
+  };
+  window.requestAnimationFrame(draw);
+}
+
 function renderHomeAvailability() {
   const list = document.getElementById('homeAvailList');
   const summary = document.getElementById('homeAssetSummary');
@@ -1887,15 +1922,19 @@ function renderHomeAvailability() {
   }
 
   const sum = key => types.reduce((n, t) => n + t[key], 0);
+  const ready = sum('available');
+  const formatCount = value => value.toLocaleString('th-TH');
+  const readyText = formatCount(ready);
   const chip = (cls, label, value) => `<div class="dash-asset-chip ${cls}"><span>${label}</span><strong>${value.toLocaleString('th-TH')}</strong></div>`;
   summary.innerHTML =
     chip('is-total', 'ครุภัณฑ์ทั้งหมด', sum('total')) +
-    chip('is-avail', 'พร้อมใช้', sum('available')) +
+    `<div class="dash-asset-chip is-avail"><span>พร้อมใช้</span><strong><span class="dash-ready-count-visual" aria-hidden="true">${readyText}</span><span class="dash-ready-count-accessible">${readyText}</span></strong></div>` +
     chip('is-borrowed', 'ยืมอยู่', sum('borrowed')) +
     chip('is-broken', 'ชำรุด', sum('broken')) +
     chip('is-repair', 'ส่งซ่อม', sum('sendRepair')) +
     chip('is-pending', 'รอเลขครุภัณฑ์', sum('pending')) +
     chip('is-pending', 'รอตรวจรับคืน', sum('returnPending'));
+  animateHomeReadyCount(summary.querySelector('.dash-ready-count-visual'), ready, formatCount);
 
   const pct = (n, t) => t ? (n / t * 100).toFixed(2) + '%' : '0%';
   list.innerHTML = types.map(t => {
