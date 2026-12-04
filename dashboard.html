@@ -386,6 +386,27 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     white-space: nowrap;
   }
 </style>
+<style>
+  #viewHome .dash-summary.is-initial-loading .dash-stat-value strong {
+    display: inline-block;
+    min-width: 2.25ch;
+    border-radius: 6px;
+    color: transparent !important;
+    background: #dce7ec;
+  }
+  #dashAvailSkeleton { display: grid; gap: 11px; padding: 10px 0 14px; }
+  #dashAvailSkeleton[hidden], #dashRetry[hidden] { display: none !important; }
+  #dashAvailSkeleton span {
+    display: block;
+    width: 100%;
+    height: 14px;
+    border-radius: 6px;
+    background: #dce7ec;
+  }
+  #dashAvailSkeleton span:first-child { width: 42%; }
+  #dashAvailSkeleton span:last-child { width: 72%; }
+  #dashRetry { min-height: 44px; margin: 4px 0 12px; }
+</style>
 </head>
 <body class="mems-dashboard">
 
@@ -410,7 +431,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <div class="main">
 
   <!-- HOME VIEW: NAV CARDS -->
-  <div id="viewHome" class="view active"><div class="dash-page-heading"><div><div class="dash-eyebrow">MEDICAL EQUIPMENT MANAGEMENT</div><h2>ภาพรวมเครื่องมือแพทย์</h2><p>ติดตามสถานะเครื่องมือและการยืม–คืนระหว่างหน่วยงาน</p></div><button id="dashRefresh" class="dash-refresh" onclick="loadAll()" type="button">↻ อัปเดตข้อมูล</button></div><section class="dash-summary" aria-label="สรุปการใช้งาน"><article class="dash-stat"><div class="dash-stat-label">อยู่ระหว่างยืม</div><div class="dash-stat-value"><strong id="dash-borrowed">—</strong><span>เครื่อง</span></div><small>สถานะล่าสุดในระบบ</small></article><article class="dash-stat"><div class="dash-stat-label">หน่วยงานที่ยืม</div><div class="dash-stat-value"><strong id="dash-wards">—</strong><span>หน่วยงาน</span></div><small>มีเครื่องมืออยู่ระหว่างยืม</small></article><article class="dash-stat"><div class="dash-stat-label">รายการยืมวันนี้</div><div class="dash-stat-value"><strong id="dash-borrow">—</strong><span>รายการ</span></div><small>รายการที่บันทึกในวันนี้</small></article><article class="dash-stat"><div class="dash-stat-label">รายการคืนวันนี้</div><div class="dash-stat-value"><strong id="dash-return">—</strong><span>รายการ</span></div><small>รายการที่บันทึกในวันนี้</small></article></section><div id="dashLoadNote" class="dash-load-note" role="status">กำลังโหลดข้อมูล…</div>
+  <div id="viewHome" class="view active"><div class="dash-page-heading"><div><div class="dash-eyebrow">MEDICAL EQUIPMENT MANAGEMENT</div><h2>ภาพรวมเครื่องมือแพทย์</h2><p>ติดตามสถานะเครื่องมือและการยืม–คืนระหว่างหน่วยงาน</p></div><button id="dashRefresh" class="dash-refresh" onclick="loadAll()" type="button">↻ อัปเดตข้อมูล</button></div><section id="dashSummary" class="dash-summary is-initial-loading" aria-label="สรุปการใช้งาน" aria-busy="true"><article class="dash-stat"><div class="dash-stat-label">อยู่ระหว่างยืม</div><div class="dash-stat-value"><strong id="dash-borrowed">—</strong><span>เครื่อง</span></div><small>สถานะล่าสุดในระบบ</small></article><article class="dash-stat"><div class="dash-stat-label">หน่วยงานที่ยืม</div><div class="dash-stat-value"><strong id="dash-wards">—</strong><span>หน่วยงาน</span></div><small>มีเครื่องมืออยู่ระหว่างยืม</small></article><article class="dash-stat"><div class="dash-stat-label">รายการยืมวันนี้</div><div class="dash-stat-value"><strong id="dash-borrow">—</strong><span>รายการ</span></div><small>รายการที่บันทึกในวันนี้</small></article><article class="dash-stat"><div class="dash-stat-label">รายการคืนวันนี้</div><div class="dash-stat-value"><strong id="dash-return">—</strong><span>รายการ</span></div><small>รายการที่บันทึกในวันนี้</small></article></section><div id="dashLoadNote" class="dash-load-note" role="status">กำลังโหลดข้อมูล…</div><button id="dashRetry" type="button" class="dash-refresh" onclick="loadAll()" hidden>ลองใหม่</button>
     <div id="homeAlertBanner" class="alert-banner" style="display:none">
       <div class="card-head"><svg class="mems-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0v6l2 3H4l2-3zM10 21h4"/></svg> แจ้งเตือน<div class="alert-filter" id="homeAlertFilter" role="tablist" aria-label="เลือกหัวข้อแจ้งเตือน"></div></div>
       <div class="card-body" id="homeAlertBody"></div>
@@ -419,8 +440,9 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     <div class="card dash-avail" style="margin-bottom:16px">
       <div class="card-head"><svg class="mems-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v13H4zM8 21h8m-4-4v4"/></svg> ความพร้อมใช้แยกประเภทเครื่อง</div>
       <div class="card-body">
-        <div class="dash-asset-summary" id="homeAssetSummary"></div>
-        <div class="dash-avail-list" id="homeAvailList"><div class="dash-avail-empty">กำลังโหลด…</div></div>
+        <div class="dash-asset-summary" id="homeAssetSummary" aria-busy="true"></div>
+        <div id="dashAvailSkeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div class="dash-avail-list" id="homeAvailList" aria-busy="true"></div>
         <div class="dash-avail-legend"><span><i class="seg-avail"></i>พร้อมใช้</span><span><i class="seg-borrowed"></i>ยืมอยู่</span><span><i class="seg-repair"></i>ชำรุด / ส่งซ่อม</span><span><i class="seg-pending"></i>รอเลขครุภัณฑ์</span></div>
         <details class="dash-repair-list" id="homeRepairList" hidden><summary></summary><div class="dash-repair-items"></div></details>
       </div>
@@ -1686,20 +1708,50 @@ window.addEventListener('DOMContentLoaded', async () => {
   }
 });
 
-async function loadAll() {
-  const refresh = document.getElementById('dashRefresh');
+let dashboardHasSnapshot = false;
+let dashboardLoadVersion = 0;
+
+function setDashboardLoadState(state) {
+  const loading = state === 'loading';
+  const failed = state === 'error';
+  const initialLoading = loading && !dashboardHasSnapshot;
+  const summary = document.getElementById('dashSummary');
+  const availability = document.getElementById('homeAvailList');
   const note = document.getElementById('dashLoadNote');
+
+  summary.classList.toggle('is-initial-loading', initialLoading);
+  [summary, availability, document.getElementById('homeAssetSummary')].forEach(element =>
+    element.setAttribute('aria-busy', String(loading)));
+  document.getElementById('dashAvailSkeleton').hidden = !initialLoading;
+  document.getElementById('dashRetry').hidden = !failed;
+  note.dataset.error = String(failed);
+  note.textContent = loading
+    ? (dashboardHasSnapshot ? 'กำลังอัปเดตข้อมูล…' : 'กำลังโหลดข้อมูล…')
+    : failed
+      ? (dashboardHasSnapshot ? 'อัปเดตไม่สำเร็จ กำลังแสดงข้อมูลจากครั้งล่าสุด' : 'โหลดข้อมูลไม่สำเร็จ กดลองใหม่ได้เลย')
+      : '';
+
+  if (!dashboardHasSnapshot) {
+    if (initialLoading) availability.textContent = '';
+    if (failed) availability.innerHTML = '<div class="dash-avail-empty">ยังแสดงความพร้อมใช้ไม่ได้</div>';
+  }
+}
+
+async function loadAll() {
+  const version = ++dashboardLoadVersion;
+  const refresh = document.getElementById('dashRefresh');
   refresh.disabled = true;
-  note.textContent = 'กำลังอัปเดตข้อมูล…';
-  note.dataset.error = 'false';
+  setDashboardLoadState('loading');
   try {
-    const [records, equipment, assets] = await Promise.all([
+    const [records, equipment, assets, round] = await Promise.all([
       fetchRecords(),
       fetchEquipmentStatus(),
       // โหลดเป็นชุด — ทะเบียนเกิน 1,000 แถวจะถูกตัดเงียบๆ ถ้าโหลดครั้งเดียว
-      fetchAllPages(() => supabase.from('assets').select('no, type, status').order('id')).catch(() => []),
+      fetchAllPages(() => supabase.from('assets').select('no, type, status').order('id')),
       fetchRoundC2().catch(err => { console.warn('Round Ventilator โหลดไม่สำเร็จ', err); return null; })
-    ]).then(([rec, eq, ast, round]) => { roundC2 = round; return [rec, eq, ast]; });
+    ]);
+    if (version !== dashboardLoadVersion) return;
+    roundC2 = round;
     allRecords  = records;
     assetRows   = assets;
     equipStatus = filterDashboardEquipmentStatus(equipment, assets);
@@ -1712,16 +1764,17 @@ async function loadAll() {
       renderBorrowMonthlySummary();
       renderPrepareHistory();
     }
-    note.textContent = '';
+    dashboardHasSnapshot = true;
+    setDashboardLoadState('ready');
     document.getElementById('lastUpdated').textContent =
       'อัพเดต ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
     initDashboardRealtime();
   } catch (err) {
+    if (version !== dashboardLoadVersion) return;
     console.error(err);
-    note.textContent = 'โหลดข้อมูลไม่สำเร็จ กรุณากดอัปเดตข้อมูลเพื่อลองอีกครั้ง';
-    note.dataset.error = 'true';
+    setDashboardLoadState('error');
   } finally {
-    refresh.disabled = false;
+    if (version === dashboardLoadVersion) refresh.disabled = false;
   }
 }
 
