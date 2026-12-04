@@ -4,7 +4,6 @@
   const source = document.currentScript?.src || document.baseURI;
   const mascotUrl = new URL('img/mascot/mascot-idle.png', source).href;
   let pending = 0;
-  let timer;
   let popup;
   let shownAsPopover = false;
 
@@ -58,13 +57,18 @@
 
   window.memsWithSaveFeedback = async function (save) {
     pending++;
-    // Fast saves should finish without a flash; the actual write never waits for this timer.
-    if (pending === 1) timer = setTimeout(show, 3000);
+    const minimumDisplay = new Promise(resolve => setTimeout(resolve, 3000));
+    try {
+      if (pending === 1) show();
+    } catch {
+      // Presentational feedback must not prevent the real save.
+    }
     try {
       return await save();
     } finally {
+      // The request starts immediately; only the handoff to the result waits.
+      await minimumDisplay;
       if (--pending === 0) {
-        clearTimeout(timer);
         if (popup) {
           if (shownAsPopover) {
             try { popup.hidePopover(); } catch { /* May already be closed by the browser. */ }
