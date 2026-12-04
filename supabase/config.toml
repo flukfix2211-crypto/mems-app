@@ -5,3 +5,7 @@ verify_jwt = false
 
 [functions.memstag-ingest]
 verify_jwt = false
+
+[functions.sync-er-high-flow-rounds]
+# Dedicated Vault-backed scheduler token is checked before reading the Round source.
+verify_jwt = false

@@ -169,16 +169,18 @@ async function memsOpenReturnCheckBatch(rows, opener) {
     error.textContent = 'กำลังบันทึกการตรวจรับ…';
     let succeeded = 0;
     const failed = [];
-    for (const [index, row] of rows.entries()) {
-      error.textContent = `กำลังบันทึกการตรวจรับ ${index + 1}/${rows.length} เครื่อง…`;
-      try {
-        await confirmEquipmentReturn(row.return_id, selectedName);
-        memsSelectedReturnChecks.delete(String(row.return_id));
-        succeeded++;
-      } catch (saveError) {
-        failed.push(`${row.record.equipment_name} No.${row.record.equipment_number}: ${saveError.message || saveError}`);
+    await memsWithSaveFeedback(async () => {
+      for (const [index, row] of rows.entries()) {
+        error.textContent = `กำลังบันทึกการตรวจรับ ${index + 1}/${rows.length} เครื่อง…`;
+        try {
+          await confirmEquipmentReturn(row.return_id, selectedName);
+          memsSelectedReturnChecks.delete(String(row.return_id));
+          succeeded++;
+        } catch (saveError) {
+          failed.push(`${row.record.equipment_name} No.${row.record.equipment_number}: ${saveError.message || saveError}`);
+        }
       }
-    }
+    });
     dialog.close();
     memsReturnChecksSaving = false;
     await memsLoadReturnChecks();

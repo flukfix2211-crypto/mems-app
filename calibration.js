@@ -192,7 +192,7 @@
     standardEdit.disabled = true;
     standardStatus.textContent = "กำลังบันทึก…";
     try {
-      const { error } = await supabase.from(standardTable).upsert(item, { onConflict: "source_reference" });
+      const { error } = await memsWithSaveFeedback(() => supabase.from(standardTable).upsert(item, { onConflict: "source_reference" }));
       if (error) throw error;
       standardCatalogue.set(item.source_reference, item);
       if (!standardEdit.value) standardEdit.add(new Option("", item.source_reference));
@@ -413,22 +413,22 @@
       const profile = { role, name, position, signature_data_url: signaturePads[fields.pad].dataUrl(), updated_at: new Date().toISOString() };
       let savedProfile;
       if (profileId === "__new__") {
-        const { data, error } = await supabase.from("mems_calibration_signer_profiles").insert(profile).select("id").single();
+        const { data, error } = await memsWithSaveFeedback(() => supabase.from("mems_calibration_signer_profiles").insert(profile).select("id").single());
         if (error) throw error;
         savedProfile = data;
       } else {
-        const { data, error } = await supabase.from("mems_calibration_signer_profiles").update(profile)
-          .eq("id", profileId).select("id").single();
+        const { data, error } = await memsWithSaveFeedback(() => supabase.from("mems_calibration_signer_profiles").update(profile)
+          .eq("id", profileId).select("id").single());
         if (error) throw error;
         savedProfile = data;
       }
-      const { error } = await supabase.from("mems_calibration_signer_preferences").upsert({
+      const { error } = await memsWithSaveFeedback(() => supabase.from("mems_calibration_signer_preferences").upsert({
         role,
         profile_id: savedProfile.id,
         offset_x_mm: Number(get(fields.x).value),
         offset_y_mm: Number(get(fields.y).value),
         updated_at: new Date().toISOString()
-      }, { onConflict: "role" });
+      }, { onConflict: "role" }));
       if (error) throw error;
     }
     await loadCalibrationSignatories();
@@ -481,15 +481,16 @@
   }
 
   function renderQueue() {
-    const query = get("calQueueSearch").value.trim().toLowerCase();
+    const query = get("calQueueSearch").value.trim();
+    const search = memsCreateEquipmentSearch(query);
     const department = get("calQueueDepartment").value;
     const method = get("calQueueType").value;
     const groupKey = get("calQueueGroup").value;
     const groupOf = tool => groupKey === "department" ? tool.department : typeNames[tool.method];
     const matches = tools.filter(tool => (!department || tool.department === department)
       && (!method || tool.method === method)
-      && [tool.tool_code, tool.inventory_no, tool.name, tool.manufacturer, tool.model]
-        .some(value => String(value ?? "").toLowerCase().includes(query)));
+      && search.matches({ equipment: tool.name, identifiers: [tool.tool_code, tool.inventory_no, tool.serial_number],
+        text: [tool.department, tool.manufacturer, tool.model] }));
     matches.sort((left, right) => groupOf(left).localeCompare(groupOf(right), "th")
       || left.name.localeCompare(right.name, "th") || left.tool_code.localeCompare(right.tool_code, "th"));
 
@@ -614,8 +615,9 @@
 
   function renderRegisteredTools() {
     const term = get("calRegisteredSearch").value.trim().toLowerCase();
-    const matches = registeredTools.filter(tool => [tool.tool_code, tool.name, tool.department]
-      .some(value => value.toLowerCase().includes(term)));
+    const search = memsCreateEquipmentSearch(term);
+    const matches = registeredTools.filter(tool => search.matches({ equipment: tool.name,
+      identifiers: [tool.tool_code, tool.inventory_no, tool.serial_number], text: [tool.department] }));
     const list = get("calRegisteredList");
     list.replaceChildren();
     for (const tool of matches.slice(registeredPage * pageSize, (registeredPage + 1) * pageSize)) {
@@ -662,7 +664,7 @@
     const tool = Object.fromEntries([...new FormData(get("calRegister"))].map(([key, value]) => [key, value.trim()]));
     if (!tool.name || !tool.tool_code) throw new Error("กรุณากรอกชื่อและ ID เครื่องมือ");
     if (await warnDuplicate(tool.tool_code)) return;
-    const { error } = await supabase.from("mems_calibration_tools").insert({ ...tool, method });
+    const { error } = await memsWithSaveFeedback(() => supabase.from("mems_calibration_tools").insert({ ...tool, method }));
     if (error?.code === "23505") {
       if (await warnDuplicate(tool.tool_code)) return;
       throw new Error("ID เครื่องมือนี้มีในทะเบียนสอบเทียบแล้ว");
@@ -723,7 +725,9 @@
       .order("calibrated_on", { ascending: false }).order("id", { ascending: false });
     if (criteria.department) query = query.eq("department", criteria.department);
     if (criteria.equipmentType) query = query.eq("equipment_type", criteria.equipmentType);
-    if (criteria.search) query = query.ilike("search_text", "%" + criteria.search.replace(/[\\%_]/g, char => "\\" + char) + "%");
+    for (const pattern of memsEquipmentSearchPatterns(criteria.search || "")) {
+      query = query.filter("search_text", "imatch", pattern);
+    }
     return query;
   }
 
@@ -1100,15 +1104,15 @@
     };
     if (wasEditing) {
       const { tool_id, ...updates } = input;
-      const { data, error } = await supabase.from("mems_calibrations").update(updates)
-        .eq("id", recordId).select("id").maybeSingle();
+      const { data, error } = await memsWithSaveFeedback(() => supabase.from("mems_calibrations").update(updates)
+        .eq("id", recordId).select("id").maybeSingle());
       if (error?.code === "23505") throw new Error("เลขที่ใบรับรองนี้ถูกใช้แล้ว");
       if (error) throw error;
       if (!data) throw new Error("ไม่พบรายการเดิม หรือไม่มีสิทธิ์แก้ไขรายการนี้");
     } else {
       const fingerprint = JSON.stringify(input);
       if (pending?.fingerprint !== fingerprint) pending = { fingerprint, id: crypto.randomUUID() };
-      const { error } = await supabase.from("mems_calibrations").insert({ id: pending.id, ...input });
+      const { error } = await memsWithSaveFeedback(() => supabase.from("mems_calibrations").insert({ id: pending.id, ...input }));
       if (error) {
         if (error.code !== "23505") throw error;
         const { data, error: lookupError } = await supabase.from("mems_calibrations")
@@ -1162,7 +1166,7 @@
   }
 
   async function saveSharedPdfLogo(logo) {
-    const { error } = await supabase.from(pdfBrandingTable).upsert({ id: true, logo });
+    const { error } = await memsWithSaveFeedback(() => supabase.from(pdfBrandingTable).upsert({ id: true, logo }));
     if (error?.code === "PGRST205" || error?.code === "42P01") {
       throw new Error("ต้องอัปเดตฐานข้อมูลก่อนบันทึกโลโก้ส่วนกลาง");
     }
@@ -1686,7 +1690,7 @@
     get("calDepartmentClose").disabled = true;
     departmentStatus.textContent = "กำลังบันทึก…";
     try {
-      const { error } = await supabase.from("mems_calibration_departments").insert({ name });
+      const { error } = await memsWithSaveFeedback(() => supabase.from("mems_calibration_departments").insert({ name }));
       if (error?.code === "23505") {
         setRegistrationDepartments([...departments, ...await fetchCalibrationDepartments()]);
         departmentStatus.textContent = "มีหน่วยงานชื่อนี้แล้ว";

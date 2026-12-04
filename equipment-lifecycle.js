@@ -224,19 +224,23 @@ function memsConfirmUnreturnedEquipment(items) {
     card.style.display = selectedEquip ? "block" : "none";
     card.classList.toggle("show", !!selectedEquip);
     card.setAttribute("aria-hidden", String(!selectedEquip));
-    $("readyEquipmentContext").textContent =
-      (selectedEquip || "") + " · 15 อันดับแรก เรียงจากวันคืนเก่าสุดก่อน";
+    $("readyEquipmentContext").textContent = (selectedEquip || "") +
+      " · เครื่องพร้อมใช้ทั้งหมด เรียงจากวันคืนเก่าสุดก่อน";
     const items = registry.filter((a) =>
       memsTypeKey(a.type) === memsTypeKey(selectedEquip) && usable(a)
-    ).map((a) => {
+    ).flatMap((a) => {
       const item = { equipment: a.type, number: normalizeMachineNo(a.no) };
       const record = status.find((s) => key(s) === key(item));
-      const time = record && !record.isBorrowed ? Date.parse(record.lastUpdate) : NaN;
-      return { ...item, time: Number.isFinite(time) ? time : Infinity };
+      if (record?.isBorrowed) return [];
+      const time = record ? Date.parse(record.lastUpdate) : NaN;
+      // A registry entry alone does not establish that the machine is back at the center.
+      if (!String(record?.lastAction || "").includes("คืน") || !Number.isFinite(time))
+        return [];
+      return [{ ...item, time: Number.isFinite(time) ? time : Infinity }];
     }).sort((a, b) => {
       if (a.time !== b.time) return a.time < b.time ? -1 : 1;
       return a.number.localeCompare(b.number, "th", { numeric: true });
-    }).slice(0, 15);
+    });
     $("readyEquipmentCount").textContent = items.length + " ลำดับ";
     const list = $("readyEquipmentList");
     list.replaceChildren();
@@ -453,10 +457,10 @@ function memsConfirmUnreturnedEquipment(items) {
     if (!retry || retry.signature !== signature)
       retry = { signature, id: crypto.randomUUID() };
     try {
-      await saveEquipmentBatch(mode, items, ward, name, {
+      await memsWithSaveFeedback(() => saveEquipmentBatch(mode, items, ward, name, {
         ...options,
         requestId: retry.id,
-      });
+      }));
       retry = null;
       selected.clear();
       if (isPrepare) {
@@ -690,7 +694,7 @@ function memsConfirmUnreturnedEquipment(items) {
       }
     };
   }
-  document.addEventListener("DOMContentLoaded", async () => {
+  window.memsInitEquipmentLifecycle = async function () {
     try {
       await refresh();
       renderTypes();
@@ -705,5 +709,5 @@ function memsConfirmUnreturnedEquipment(items) {
     } catch (e) {
       error(e);
     }
-  });
+  };
 })();

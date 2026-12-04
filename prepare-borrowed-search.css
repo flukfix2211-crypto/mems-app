@@ -1,0 +1,17 @@
+#borrowedSearch { grid-column: 1 / -1; padding: 12px 18px; }
+#borrowedSearch summary { width: fit-content; color: var(--a, #0a6478); font-size: 13px; font-weight: 700; cursor: pointer; }
+#borrowedSearch summary:focus-visible { outline: 2px solid currentColor; outline-offset: 4px; }
+#borrowedSearch .borrowed-search-help { margin: 12px 0; font-size: 13px; color: var(--muted); line-height: 1.6; }
+.borrowed-search-controls { display: flex; align-items: end; flex-wrap: wrap; gap: 8px; }
+.borrowed-search-controls label { flex: 1 1 220px; font-size: 13px; }
+.borrowed-search-controls input { margin-top: 5px; }
+#borrowedSearchRefresh { padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--card); color: var(--txt); font: inherit; font-size: 13px; cursor: pointer; }
+#borrowedSearchFeedback { margin-top: 12px; font-size: 13px; color: var(--muted); }
+#borrowedSearchResults { max-height: 340px; overflow-y: auto; list-style: none; padding: 0; margin: 8px 0 0; }
+#borrowedSearchResults li { padding: 12px 0; border-top: 1px solid var(--border); overflow-wrap: anywhere; font-size: 14px; }
+#borrowedSearchResults li div { margin-top: 4px; color: var(--muted); font-size: 13px; }
+.borrowed-return-button { margin-top: 8px; padding: 7px 14px; border: 1px solid var(--border); border-radius: 8px; color: var(--a, #0a6478); background: var(--card); font: inherit; cursor: pointer; }
+.borrowed-return-dialog fieldset { border: 1px solid #bcd5dc; border-radius: 10px; padding: 12px; }
+.borrowed-return-dialog label { display: flex; align-items: start; gap: 8px; padding: 10px 0; font-size: 14px; line-height: 1.6; }
+.borrowed-return-dialog input { flex: none; margin-top: 5px; }
+.borrowed-return-dialog button:disabled { opacity: .6; cursor: wait; }

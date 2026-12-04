@@ -297,7 +297,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 </div>
 
 <script src="vendor/supabase.js"></script>
-<script src="supabase-client.js?v=20261117-return-checks-1"></script>
+<script src="mems-save-feedback.js?v=1"></script><script src="supabase-client.js?v=20261117-return-checks-1"></script>
 <script src="auth.js?v=20261118-staff-defaults"></script>
 <script src="mems-clock.js?v=20260924-clock-status-1"></script>
 <script>
@@ -577,7 +577,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     const shiftTH = { morning: 'เวรเช้า', afternoon: 'เวรบ่าย', night: 'เวรดึก' };
     const note = document.getElementById('noteField').value.trim();
 
-    await Promise.all(items.map(item =>
+    await memsWithSaveFeedback(() => Promise.all(items.map(item =>
       saveBorrowRecord({
         action: '🔵 Round', shift: shiftTH[currentShift], ward,
         equipment: 'Infusion Pump',
@@ -586,7 +586,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
         note, name,
         timestamp: now.toISOString()
       }).catch(() => {})
-    ));
+    )));
 
     const cnt = { use:0, idle:0, broken:0, lost:0 };
     items.forEach(i => cnt[i.stKey]++);

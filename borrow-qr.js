@@ -5,6 +5,7 @@ let memsQrReturnAsset = null;
 let memsGlobalScannerInstalled = false;
 let memsScanIntendedAction = null;
 let memsQrScannerEnabled = true;
+let memsQrActionRequest = 0;
 let memsPromptScanTimer = null;
 let memsPromptScanProcessing = false;
 let memsPromptScannedItems = [];
@@ -72,9 +73,10 @@ function memsSetQrDevice(asset, equipmentName) {
 }
 
 function memsQrScannedItemLabel(item, spacedNumber) {
-  const ward = item && item.borrowedStatus && item.borrowedStatus.ward;
+  const ward = item.borrowedStatus?.ward;
+  const wardLabel = item.preparedWard ? ' · เตรียมให้ ' + item.preparedWard : '';
   return item.equipment + ' · No.' + (spacedNumber ? ' ' : '') + item.number +
-    (ward ? ' · ยืมจาก ' + ward : '');
+    (ward ? ' · ยืมจาก ' + ward : wardLabel);
 }
 
 function memsSetQrBatchDevice(items) {
@@ -172,10 +174,22 @@ async function memsLoadQrScannerSetting() {
   return memsQrScannerEnabled;
 }
 
-function memsSelectAction(action) {
-  if (!memsQrScannerEnabled) {
-    setAction(action);
-    return;
+async function memsSelectAction(action) {
+  const request = ++memsQrActionRequest;
+  // Settings can change while this page is open or restored from browser history.
+  let enabled = memsQrScannerEnabled;
+  try {
+    enabled = await fetchQrScannerEnabled();
+  } catch (err) {
+    console.error('โหลดการตั้งค่า QR ไม่สำเร็จ', err);
+  }
+  if (request !== memsQrActionRequest) return;
+
+  memsQrScannerEnabled = enabled;
+  memsInstallGlobalScanner();
+  if (!enabled) {
+    memsHideQrScanPrompt(true);
+    memsClearQrReturnContext();
   }
   memsChooseActionAndScan(action);
 }
@@ -314,7 +328,7 @@ async function memsProcessPromptScan() {
   const input = document.getElementById('qrScanPromptInput');
   const raw = input && input.value.trim();
   if (!raw) return;
-  const assetId = memsAssetIdFromScan(raw);
+  const assetId = memsReadAssetQr(memsNormalizeScannerText(raw));
   if (!assetId) {
     input.value = '';
     memsSetQrScanPromptError('QR Code นี้ไม่ใช่ป้ายเครื่องจากระบบ MEMs — กรุณาลองอีกครั้ง');
@@ -333,7 +347,7 @@ async function memsProcessPromptScan() {
 async function memsAddPromptScan(assetId) {
   const targetAction = memsScanIntendedAction || S.action || 'return';
   try {
-    const asset = await memsLoadQrAsset(assetId);
+    const asset = await memsResolveAssetQr(assetId);
     const equipment = memsQrEquipmentName(asset.type);
     const equipmentButton = Array.from(document.querySelectorAll('.equip-btn'))
       .find(button => memsTypeKey(button.dataset.e) === memsTypeKey(equipment));
@@ -354,7 +368,14 @@ async function memsAddPromptScan(assetId) {
       throw new Error('เลือกได้สูงสุด ' + scanLimit + ' เครื่องต่อรายการ');
     }
 
+    let preparedWard = null;
     let borrowedStatus = null;
+    if (targetAction === 'borrow') {
+      preparedWard = memsQrPreparedWard(await fetchPreparedList(), { equipment, number });
+      if (first && first.preparedWard !== preparedWard) {
+        throw new Error('เครื่องนี้เตรียมไว้ให้ ' + preparedWard + ' กรุณาแยกจากรายการของ ' + first.preparedWard);
+      }
+    }
     if (targetAction === 'return') {
       borrowedStatus = await memsLoadBorrowedStatus(equipment, number);
       const firstWard = first && first.borrowedStatus && first.borrowedStatus.ward;
@@ -365,12 +386,12 @@ async function memsAddPromptScan(assetId) {
       }
     }
 
-    memsPromptScannedItems.push({ asset, equipment, number, borrowedStatus });
+    const item = { asset, equipment, number, borrowedStatus, preparedWard };
+    memsPromptScannedItems.push(item);
     memsRenderPromptScans();
     const hint = document.getElementById('qrScanPromptHint');
     if (hint) {
-      hint.textContent = 'รับ ' + equipment + ' No. ' + number +
-        (borrowedStatus ? ' · ยืมจาก ' + borrowedStatus.ward : '') +
+      hint.textContent = 'รับ ' + memsQrScannedItemLabel(item, true) +
         ' แล้ว — ยิงเครื่องถัดไป หรือกดยืนยันเมื่อครบ';
       hint.classList.remove('error');
     }
@@ -425,25 +446,6 @@ function memsClearQrReturnContext() {
   if (banner) banner.style.display = 'none';
 }
 
-function memsAssetIdFromScan(raw) {
-  const value = memsNormalizeScannerText(raw);
-  if (!value) return '';
-  const prefixed = value.match(/^MEMS(?:-QR)?:\s*(\d+)$/i);
-  if (prefixed) return prefixed[1];
-  try {
-    const parsed = new URL(value, window.location.href);
-    const id = parsed.searchParams.get('asset') || parsed.searchParams.get('a');
-    if (id) return id;
-  } catch (err) { /* ตรวจรูปแบบตัวเลขด้านล่าง */ }
-  return /^\d+$/.test(value) ? value : '';
-}
-
-function memsLooksLikeQrPayload(raw) {
-  const value = String(raw || '').trim();
-  return /^MEMS(?:-QR)?:\s*\d+$/i.test(value) ||
-    /[?&](?:asset|a)=\d+(?:[&#]|$)/i.test(value);
-}
-
 function memsScannerInputSnapshot(target) {
   if (!target || !/^(INPUT|TEXTAREA)$/.test(target.tagName)) return null;
   return {
@@ -478,8 +480,7 @@ function memsResetScannerBuffer() {
 
 function memsFinishGlobalScan() {
   const payload = memsNormalizeScannerText(memsScannerState.buffer.trim());
-  if (!memsLooksLikeQrPayload(payload)) return false;
-  const assetId = memsAssetIdFromScan(payload);
+  const assetId = memsReadAssetQr(payload, false);
   if (!assetId) return false;
 
   const now = performance.now();
@@ -547,22 +548,9 @@ function memsInstallGlobalScanner() {
   memsGlobalScannerInstalled = true;
 }
 
-async function memsLoadQrAsset(assetId) {
-  if (!assetId) throw new Error('ไม่พบรหัสเครื่องใน QR Code');
-  const { data, error } = await supabase
-    .from('assets')
-    .select('id,no,asset_code,type,status')
-    .eq('id', assetId)
-    .limit(1);
-  if (error) throw error;
-  if (!data || !data.length) throw new Error('ไม่พบเครื่องนี้ในทะเบียนครุภัณฑ์');
-  if (!normalizeMachineNo(data[0].no)) throw new Error('กรุณาเพิ่มหมายเลขในทะเบียนก่อน');
-  return data[0];
-}
-
-function memsSelectBorrowedWard(ward) {
+function memsSelectQrWard(ward) {
   const wardSelect = document.getElementById('wardSel');
-  if (!wardSelect || !ward) throw new Error('ไม่พบหน่วยงานที่ยืมเครื่องนี้');
+  if (!wardSelect || !ward) throw new Error('ไม่พบหน่วยงานของเครื่องนี้');
   let option = Array.from(wardSelect.options).find(item => item.value === ward);
   if (!option) {
     option = new Option(ward, ward);
@@ -590,6 +578,7 @@ async function memsLoadBorrowedStatus(equipment, number) {
 async function memsApplyQrBatchItems(items, targetAction) {
   if (!items || !items.length) return false;
   if (S.action !== targetAction) setAction(targetAction);
+  if (targetAction === 'borrow') return memsApplyQrBorrowBatchItems(items);
   const first = items[0];
   const equipment = first.equipment;
   const equipmentButton = Array.from(document.querySelectorAll('.equip-btn'))
@@ -602,23 +591,10 @@ async function memsApplyQrBatchItems(items, targetAction) {
   if (targetAction === 'return') {
     const ward = first.borrowedStatus && first.borrowedStatus.ward;
     const selectedWard = document.getElementById('wardSel').value;
-    if (!items.every(item => memsCanReturnEquipment({ ...item.borrowedStatus, equipment: item.equipment }, selectedWard))) memsSelectBorrowedWard(ward);
+    if (!items.every(item => memsCanReturnEquipment({ ...item.borrowedStatus, equipment: item.equipment }, selectedWard))) memsSelectQrWard(ward);
   }
   memsSetQrDevice(first.asset, equipment);
   pickEquip(equipmentButton, equipment);
-
-  if (targetAction === 'borrow') {
-    const ward = document.getElementById('wardSel').value;
-    if (!ward) {
-      memsSetQrBanner(
-        'สแกนแล้ว ' + items.length + ' เครื่อง: ' + equipment + ' ' +
-        items.map(item => 'No.' + item.number).join(', ') + ' — กรุณาเลือกหน่วยงานที่ต้องการยืม',
-        'ready'
-      );
-      return true;
-    }
-    return memsApplyQrBorrowBatchItems(items);
-  }
 
   memsSetQrBatchDevice(items);
   memsRenderConfirmedQrItems();
@@ -632,37 +608,38 @@ async function memsApplyQrBatchItems(items, targetAction) {
   return true;
 }
 
+function memsQrPreparedWard(prepared, item) {
+  const key = memsMachineKey(item.equipment, item.number);
+  const wards = new Set(prepared
+    .filter(row => memsMachineKey(row.equipment, row.number) === key)
+    .map(row => row.ward)
+    .filter(Boolean));
+  if (wards.size !== 1) {
+    const label = item.equipment + ' No. ' + item.number;
+    throw new Error(wards.size ? label + ' มีรายการเตรียมหลายหน่วยงาน' : label + ' ยังไม่มีรายการเตรียมให้ยืม');
+  }
+  return wards.values().next().value;
+}
+
 async function memsApplyQrBorrowBatchItems(items) {
   if (!items || !items.length || S.action !== 'borrow') return false;
-  const ward = document.getElementById('wardSel').value;
-  const equipment = items[0].equipment;
-  if (!ward) return false;
-
-  try {
-    preparedList = await fetchPreparedList();
-    renderPreparedBanner();
-    filterEquipButtons();
-  } catch (err) {
-    console.error(err);
-    memsSetQrBanner('⚠️ ตรวจสอบรายการเครื่องที่เตรียมไว้ไม่สำเร็จ กรุณาลองใหม่', 'error');
-    return false;
+  const latestPrepared = await fetchPreparedList();
+  const confirmedItems = items.map(item => {
+    const preparedWard = memsQrPreparedWard(latestPrepared, item);
+    if (item.preparedWard && item.preparedWard !== preparedWard) {
+      throw new Error('หน่วยงานที่เตรียมเครื่องเปลี่ยนเป็น ' + preparedWard + ' กรุณาสแกนเครื่องใหม่');
+    }
+    return { ...item, preparedWard };
+  });
+  const { equipment, preparedWard: ward } = confirmedItems[0];
+  if (confirmedItems.some(item => item.preparedWard !== ward)) {
+    throw new Error('เครื่องที่สแกนเตรียมไว้คนละหน่วยงาน กรุณาแยกยืนยันทีละหน่วยงาน');
   }
 
-  const missing = items.filter(item => !preparedList.some(prepared =>
-    prepared.ward === ward &&
-    memsTypeKey(prepared.equipment) === memsTypeKey(item.equipment) &&
-    (normalizeMachineNo(prepared.number) || String(prepared.number)) === item.number
-  ));
-  if (missing.length) {
-    clearPreparedSelection();
-    memsSetQrBanner(
-      '⚠️ เครื่องที่ยังไม่ได้เตรียมไว้สำหรับหน่วยงานนี้: ' +
-      missing.map(item => item.equipment + ' No.' + item.number).join(', '),
-      'error'
-    );
-    return false;
-  }
-
+  memsSelectQrWard(ward);
+  preparedList = latestPrepared;
+  memsQrBatchItems = confirmedItems;
+  memsQrReturnAsset = confirmedItems[0].asset;
   selectedPrepared.clear();
   items.forEach(item => {
     selectedPrepared.set(
@@ -677,10 +654,10 @@ async function memsApplyQrBorrowBatchItems(items) {
   S.equip = equipment;
   updatePreparedSelectionUI();
   renderPreparedBanner();
-  memsSetQrBatchDevice(items);
+  memsSetQrBatchDevice(confirmedItems);
   memsRenderConfirmedQrItems();
   memsSetQrBanner(
-    '✓ เลือกยืมแล้ว ' + items.length + ' เครื่อง: ' +
+    '✓ เลือกยืมสำหรับ ' + ward + ' แล้ว ' + items.length + ' เครื่อง: ' +
     items.map(item => item.equipment + ' No.' + item.number).join(', ') +
     ' — กรอกชื่อผู้ยืมแล้วกดบันทึกครั้งเดียว',
     'success'
@@ -696,7 +673,7 @@ async function memsUseQrAssetId(assetId, options) {
   memsSetQrDevice(null);
   memsSetQrBanner('กำลังตรวจสอบข้อมูลเครื่องจากทะเบียน…', 'loading');
   try {
-    const asset = await memsLoadQrAsset(assetId);
+    const asset = await memsResolveAssetQr(assetId);
     memsQrReturnAsset = asset;
     const requestedEquip = memsQrEquipmentName(asset.type);
     const equipButton = Array.from(document.querySelectorAll('.equip-btn'))
@@ -705,22 +682,20 @@ async function memsUseQrAssetId(assetId, options) {
     memsSyncQrScanCard(targetAction);
     if (!equipButton) throw new Error('ไม่พบประเภทเครื่อง “' + requestedEquip + '” ในหน้าทำรายการ');
     const equip = equipButton.dataset.e;
+    if (targetAction === 'borrow') {
+      return await memsApplyQrBorrowBatchItems([{ asset, equipment: equip, number: normalizeMachineNo(asset.no) }]);
+    }
     if (targetAction === 'return') {
       memsSetQrBanner('กำลังค้นหาหน่วยงานที่ยืมเครื่องนี้…', 'loading');
       const borrowedStatus = await memsLoadBorrowedStatus(equip, asset.no);
       const selectedWard = document.getElementById('wardSel').value;
-      if (!memsCanReturnEquipment({ ...borrowedStatus, equipment: equip }, selectedWard)) memsSelectBorrowedWard(borrowedStatus.ward);
+      if (!memsCanReturnEquipment({ ...borrowedStatus, equipment: equip }, selectedWard)) memsSelectQrWard(borrowedStatus.ward);
     }
     memsHideQrScanPrompt(true);
     memsSetQrDevice(asset, equip);
     pickEquip(equipButton, equip);
     memsPrimeQrNumber(equip, asset.no);
 
-    const ward = document.getElementById('wardSel').value;
-    if (!ward) {
-      memsSetQrBanner('สแกนแล้ว: ' + equip + ' No.' + asset.no + ' — กรุณาเลือกหน่วยงานที่ต้องการยืม', 'ready');
-      return true;
-    }
     await memsApplyQrSelection();
     return true;
   } catch (err) {
@@ -760,7 +735,7 @@ function memsPrimeQrNumbers(equip, numbers) {
 async function memsProcessQrScan() {
   if (!memsQrScannerEnabled) return;
   const input = document.getElementById('qrScanInput');
-  const assetId = memsAssetIdFromScan(input && input.value);
+  const assetId = memsReadAssetQr(memsNormalizeScannerText(input && input.value));
   if (!assetId) {
     memsSetQrBanner('⚠️ QR Code นี้ไม่ใช่ป้ายเครื่องจากระบบ MEMs', 'error');
     return;
@@ -834,12 +809,8 @@ async function memsApplyQrBorrowSelection() {
 async function memsHandleQrDeepLink() {
   const params = new URLSearchParams(window.location.search);
   const mode = params.get('mode') || (params.get('m') === 'r' ? 'return' : '');
-  const assetId = params.get('asset') || params.get('a');
-  if (!memsQrScannerEnabled) {
-    if (mode === 'return') setAction('return');
-    memsSyncQrScanCard(S.action);
-    return;
-  }
+  const assetId = memsAssetQrReference(params);
+  // Printed links work independently of the in-app scanner setting.
   memsInstallGlobalScanner();
   memsSyncQrScanCard(mode === 'return' ? 'return' : S.action);
   if (mode !== 'return' || !assetId) return;
