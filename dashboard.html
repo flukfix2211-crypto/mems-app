@@ -375,6 +375,20 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
 <style>
   #homeAssetSummary .dash-ready-count-visual { font: inherit; color: inherit; }
+  #homeAssetSummary .dash-ready-count-visual.is-changed {
+    color: #075763;
+    background: #d5f5e9;
+    border-radius: .2em;
+    box-shadow: 0 0 0 .16em #d5f5e9;
+  }
+  #homeAlertBody .dash-shortage-link { font: inherit; text-align: start; min-width: 0; }
+  #homeAlertBody .dash-shortage-link > span { display: block; overflow-wrap: anywhere; }
+  #homeAlertBody .dash-shortage-link:focus-visible { outline: 3px solid #075763; outline-offset: 2px; }
+  #homeAlertBody .dash-shortage-action { display: block; margin-top: 7px; color: #075763; font-size: 12px; font-weight: 700; }
+  @media (prefers-reduced-motion: reduce) {
+    #homeAlertBody .dash-shortage-link { transition: none; }
+    #homeAlertBody .dash-shortage-link:hover { transform: none; }
+  }
   #homeAssetSummary .dash-ready-count-accessible {
     position: absolute;
     width: 1px;
@@ -1101,7 +1115,7 @@ function showView(name) {
     if (button.dataset.dashView === name) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'instant' : 'smooth' });
   if (name === 'ward')    initWardView();
   if (name === 'round')   populateRoundFilters();
   if (name === 'kpi')     startKpiView();
@@ -1940,6 +1954,7 @@ function computeTypeAvailability() {
 
 // HOME: ความพร้อมใช้แยกประเภท + สรุปสถานะครุภัณฑ์ (ชำรุด/ส่งซ่อม)
 let homeReadyTickerPlayed = false;
+let homeLastReadyCount = null;
 
 function animateHomeReadyCount(node, target, format) {
   if (!node || homeReadyTickerPlayed) return;
@@ -1968,6 +1983,7 @@ function renderHomeAvailability() {
   if (!list || !summary || !repairBox) return;
   const types = computeTypeAvailability();
   if (!types.length) {
+    homeLastReadyCount = 0;
     summary.innerHTML = '';
     list.innerHTML = '<div class="dash-avail-empty">ยังไม่มีข้อมูลทะเบียนครุภัณฑ์ (เพิ่มได้ที่หน้าจัดการครุภัณฑ์)</div>';
     repairBox.hidden = true;
@@ -1987,7 +2003,14 @@ function renderHomeAvailability() {
     chip('is-repair', 'ส่งซ่อม', sum('sendRepair')) +
     chip('is-pending', 'รอเลขครุภัณฑ์', sum('pending')) +
     chip('is-pending', 'รอตรวจรับคืน', sum('returnPending'));
-  animateHomeReadyCount(summary.querySelector('.dash-ready-count-visual'), ready, formatCount);
+  const readyNode = summary.querySelector('.dash-ready-count-visual');
+  if (!homeReadyTickerPlayed) {
+    animateHomeReadyCount(readyNode, ready, formatCount);
+  } else if (readyNode && homeLastReadyCount !== null && homeLastReadyCount !== ready && currentView === 'home' && !document.hidden) {
+    readyNode.classList.add('is-changed');
+    window.setTimeout(() => readyNode.classList.remove('is-changed'), 850);
+  }
+  homeLastReadyCount = ready;
 
   const pct = (n, t) => t ? (n / t * 100).toFixed(2) + '%' : '0%';
   list.innerHTML = types.map(t => {
@@ -2229,7 +2252,29 @@ function circuitWhen(c) {
   return `เปลี่ยน ${thaiWeekdayName(c.changeISO)} ${thaiDateShort(c.changeISO)}`;
 }
 
+function renderHomeShortageCard(summary, knownKeys) {
+  const key = memsTypeKey(summary.equipment);
+  const known = knownKeys.has(key);
+  const tag = known ? 'button' : 'div';
+  const attrs = known ? ` type="button" data-shortage-key="${escHtml(key)}" aria-controls="viewEquipStatus"` : '';
+  return `
+      <${tag} class="equip-card ${summary.available <= 0 ? 'empty' : 'warn'}${known ? ' clickable dash-shortage-link' : ''}"${attrs}>
+        <span class="equip-name" style="display:block">${summary.available <= 0 ? '🔴 เครื่องหมด' : '⚠️ ใกล้หมด'}</span>
+        <span class="equip-num" style="display:block;font-size:16px">${escHtml(summary.equipment)}</span>
+        <span class="equip-who" style="display:block">เหลือว่าง ${summary.available} · ยืมอยู่ ${summary.borrowed}${summary.repair ? ' · ซ่อม ' + summary.repair : ''} · ทั้งหมด ${summary.total} เครื่อง</span>
+        ${known ? '<span class="dash-shortage-action">ดูสถานะเครื่อง →</span>' : ''}
+      </${tag}>`;
+}
+
+function openHomeShortageType(key) {
+  if (!registryEquipmentTypes(assetRows).some(tab => tab.key === key)) return;
+  eqStatusCurrentTab = key;
+  showView('equipStatus');
+  document.querySelector('#eqStatusTabs button[aria-pressed="true"]')?.focus();
+}
+
 function alertCardsHTML(a) {
+  const knownKeys = new Set(registryEquipmentTypes(assetRows).map(tab => tab.key));
   return {
     circuit: a.circuit.map(c => `
       <div class="equip-card ${c.diff < 0 ? 'borrowed' : 'warn'} clickable" onclick="openCircuitModal('${jsq(c.number)}','${jsq(c.ward)}',${c.days})" title="กดเพื่อบันทึกการเปลี่ยน Circuit">
@@ -2259,12 +2304,7 @@ function alertCardsHTML(a) {
         <div class="equip-ward">📍 ราวด์: ${n.roundWard || '—'}${n.bed ? ' · เตียง ' + n.bed : ''}</div>
         <div class="equip-who">พบในราวด์ ${thaiDateShort(n.roundDate)} แต่ MEMs ไม่มีรายการยืมค้าง — ควรบันทึกยืม</div>
       </div>`).join(''),
-    shortage: a.shortage.map(s => `
-      <div class="equip-card ${s.available <= 0 ? 'empty' : 'warn'}">
-        <div class="equip-name">${s.available <= 0 ? '🔴 เครื่องหมด' : '⚠️ ใกล้หมด'}</div>
-        <div class="equip-num" style="font-size:16px">${s.equipment}</div>
-        <div class="equip-who">เหลือว่าง ${s.available} · ยืมอยู่ ${s.borrowed}${s.repair ? ' · ซ่อม ' + s.repair : ''} · ทั้งหมด ${s.total} เครื่อง</div>
-      </div>`).join('')
+    shortage: a.shortage.map(s => renderHomeShortageCard(s, knownKeys)).join('')
   };
 }
 
@@ -2296,6 +2336,9 @@ function renderAlertBanner() {
   body.innerHTML = (cards
     ? `<div class="equip-grid">${cards}</div>`
     : `<div class="alert-empty">ไม่มีรายการในหัวข้อนี้</div>`) + source;
+  body.querySelectorAll('button[data-shortage-key]').forEach(button => {
+    button.onclick = () => openHomeShortageType(button.dataset.shortageKey);
+  });
 }
 
 // ── C2 CIRCUIT CHANGE MODAL ─────────────────────────────────
