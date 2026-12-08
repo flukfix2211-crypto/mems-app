@@ -7,6 +7,31 @@
   if (!screen || !ctx) return;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const sprite = new Image();
+  const source = document.currentScript?.src || document.baseURI;
+  const header = document.querySelector?.('body.mems-borrow > .header');
+  const allowedThemes = new Set(['christmas','new-year','lunar-new-year','valentine','songkran','halloween','loy-krathong']);
+  const dressed = new Map();
+  const sleigh = new Image();
+  let sleighReady = false, sleighRequested = false;
+  const activeTheme = () => {
+    const id = header?.dataset.seasonalTheme;
+    return allowedThemes.has(id) ? id : null;
+  };
+  function loadSeasonalArt() {
+    const id = activeTheme();
+    if (!id) return;
+    if (!dressed.has(id)) {
+      const image = new Image();
+      dressed.set(id, null);
+      image.onload = () => { if (image.width && image.height) dressed.set(id, image); if (activeTheme() === id) sync(); };
+      image.src = new URL(`img/mascot/costumes/${id}-walk.webp?v=1`, source).href;
+    }
+    if (id === 'christmas' && !sleighRequested) {
+      sleighRequested = true;
+      sleigh.onload = () => { sleighReady = Boolean(sleigh.width && sleigh.height); if (activeTheme() === id) sync(); };
+      sleigh.src = new URL('img/festivals/mems-santa-sleigh.webp?v=1', source).href;
+    }
+  }
   let loaded = false, frame = 0, lastDraw = -Infinity, elapsed = 0, previous = null;
   let lock = null, pending = false, suspended = false;
   const active = () => !suspended && !document.hidden && screen.classList.contains('show');
@@ -34,15 +59,25 @@
       const phase = (elapsed % 12000) / 6000;
       const left = phase >= 1;
       const progress = left ? 2 - phase : phase;
-      const x = progress * Math.max(0, width - 56);
+      const theme = activeTheme();
+      const outfit = dressed.get(theme) || sprite;
+      const hasSleigh = theme === 'christmas' && sleighReady;
+      const sledWidth = hasSleigh ? Math.min(82, width * .29) : 0;
+      const lead = hasSleigh ? sledWidth + 5 : 0;
+      const groupWidth = lead + 56;
+      const x = progress * Math.max(0, width - groupWidth);
       const cell = Math.floor(elapsed / 125) % 8;
-      const sw = sprite.width / 4, sh = sprite.height / 2;
+      const sw = outfit.width / 4, sh = outfit.height / 2;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.save();
       ctx.scale(canvas.width / Math.max(1, width), canvas.height / 72);
-      ctx.translate(x + (left ? 56 : 0), 4);
+      ctx.translate(x + (left ? groupWidth : 0), 4);
       if (left) ctx.scale(-1, 1);
-      ctx.drawImage(sprite, cell % 4 * sw, Math.floor(cell / 4) * sh, sw, sh, 4, 0, 48, 64);
+      if (hasSleigh) {
+        const bob = reduced.matches ? 0 : 2 * Math.sin(elapsed / 360);
+        ctx.drawImage(sleigh, 0, 18 + bob, sledWidth, sledWidth * sleigh.height / sleigh.width);
+      }
+      ctx.drawImage(outfit, cell % 4 * sw, Math.floor(cell / 4) * sh, sw, sh, lead + 4, 0, 48, 64);
       ctx.restore();
     }
     if (!reduced.matches) frame = requestAnimationFrame(draw);
@@ -58,7 +93,13 @@
     }
   }
   sprite.onload = () => { loaded = true; sync(); };
-  sprite.src = new URL('img/mascot/mascot-walk-v2.webp', document.currentScript?.src || document.baseURI).href;
+  sprite.src = new URL('img/mascot/mascot-walk-v2.webp', source).href;
+  if (header) {
+    new MutationObserver(() => { loadSeasonalArt(); sync(); }).observe(header, {
+      attributes: true, attributeFilter: ['data-seasonal-theme']
+    });
+    loadSeasonalArt();
+  }
   new MutationObserver(sync).observe(screen, { attributes: true, attributeFilter: ['class'] });
   document.addEventListener('visibilitychange', sync);
   screen.addEventListener('pointerdown', keepAwake, { passive: true });
