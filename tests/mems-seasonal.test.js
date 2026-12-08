@@ -25,3 +25,12 @@ test('MEMs festive themes switch at Bangkok midnight and not UTC midnight', () =
     assert.equal(getSeason(new Date(instant))?.id, expected, instant);
   }
 });
+
+test('New Year greeting shows the coming Gregorian year and stays the same after midnight', () => {
+  for (const [date, label] of [
+    ['2026-12-30T17:00:00Z', 'Happy New Year 2027'],
+    ['2026-12-31T17:00:00Z', 'Happy New Year 2027'],
+    ['2027-12-26T17:00:00Z', 'Happy New Year 2028'],
+    ['2027-12-31T17:00:00Z', 'Happy New Year 2028']
+  ]) assert.equal(getSeason(new Date(date))?.label, label);
+});
