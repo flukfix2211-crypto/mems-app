@@ -75,23 +75,35 @@
   window.memsSeasonAt = getSeason;
   window.memsSeasonalIcon = id => seasonalArt[id]?.[0] ?? '';
 
-  const greeting = document.querySelector('.mems-home > .header .mems-seasonal-greeting');
+  const greeting = document.querySelector('body:is(.mems-home, .mems-borrow) > .header .mems-seasonal-greeting');
   if (!greeting) return;
   const header = greeting.closest('.header');
-  const icon = greeting.querySelector('[data-seasonal-icon]');
   const label = greeting.querySelector('[data-seasonal-label]');
   const previewNotice = document.querySelector('[data-seasonal-preview-notice]');
   const previewKey = new URLSearchParams(location.search).get('seasonal-preview');
+  const borrowPreviewLink = previewNotice.querySelector('[data-seasonal-preview-borrow]');
   let preview = null;
   const art = document.querySelector('.mems-seasonal-art');
   const artGlyph = art.querySelector('[data-seasonal-illustration]');
+  const scene = art.querySelector('.mems-seasonal-scene');
+  const illustratedThemes = new Set(themes.map(theme => theme.id));
+  const staticArt = artGlyph.closest('svg');
+  scene.addEventListener('error', () => {
+    scene.hidden = true;
+    staticArt.removeAttribute('hidden');
+  });
+  scene.addEventListener('load', () => {
+    if (!illustratedThemes.has(currentTheme?.id)) return;
+    scene.hidden = false;
+    staticArt.setAttribute('hidden', '');
+  });
   const trim = header.querySelector('.mems-festival-trim');
   const toggle = greeting.querySelector('[data-seasonal-toggle]');
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let paused = false;
   try { paused = localStorage.getItem('mems-seasonal-snow-paused') === '1'; } catch {}
   let currentTheme = null;
-  const snow = document.querySelector('.mems-home > .mems-seasonal-snow');
+  const snow = document.querySelector('body:is(.mems-home, .mems-borrow) > .mems-seasonal-snow');
   // Small, staggered flakes. Reuse the elements across seasonal transitions.
   const flakeCount = 30;
   if (snow) for (let i = 0; i < flakeCount; i += 1) {
@@ -114,7 +126,14 @@
       snow.dataset.particles = kind;
     }
     header.classList.toggle('mems-seasonal-motion-paused', paused || motion.matches);
-    const name = winter ? 'หิมะ' : paper ? 'กระดาษโปรย' : 'เอฟเฟกต์';
+    if (illustratedThemes.has(id)) {
+      const name = id === 'christmas'
+        ? (paused || motion.matches ? 'mems-santa-sleigh.webp' : 'mems-santa-sleigh.gif')
+        : id + '.webp';
+      const image = 'img/festivals/' + name + '?v=1';
+      if (scene.getAttribute('src') !== image) scene.setAttribute('src', image);
+    }
+    const name = id === 'new-year' ? 'หิมะ' : paper ? 'กระดาษโปรย' : 'เอฟเฟกต์';
     toggle.textContent = (paused ? 'เปิด' : 'หยุด') + name;
   }
 
@@ -145,11 +164,12 @@
   function render() {
     const theme = preview ?? (preferences ? getSeason(new Date(), preferences) : null);
     previewNotice.hidden = !preview;
+    if (preview && borrowPreviewLink) borrowPreviewLink.href = 'borrow.html?seasonal-preview=' + encodeURIComponent(preview.id);
     if (!theme) {
       delete header.dataset.seasonalTheme;
       greeting.hidden = true;
       art.hidden = true;
-      trim.hidden = true;
+      if (trim) trim.hidden = true;
       currentTheme = null;
       renderMotion();
       return;
@@ -159,11 +179,17 @@
     renderMotion();
     const illustration = 'mems-seasonal-illustrations.svg?v=1#' + theme.id;
     artGlyph.setAttribute('href', illustration);
-    trim.hidden = ['christmas', 'new-year'].includes(theme.id);
-    if (!trim.hidden) trim.querySelectorAll('use').forEach(glyph => glyph.setAttribute('href', illustration));
+    if (trim) {
+      trim.hidden = ['christmas', 'new-year'].includes(theme.id) || illustratedThemes.has(theme.id);
+      if (!trim.hidden) trim.querySelectorAll('use').forEach(glyph => glyph.setAttribute('href', illustration));
+    }
+    if (!illustratedThemes.has(theme.id)) {
+      scene.hidden = true;
+      staticArt.removeAttribute('hidden');
+      scene.removeAttribute('src');
+    }
     art.hidden = false;
     label.lang = ['new-year', 'halloween'].includes(theme.id) ? 'en' : 'th';
-    icon.textContent = theme.icon;
     label.textContent = theme.label;
     header.dataset.seasonalTheme = theme.id;
     greeting.hidden = false;

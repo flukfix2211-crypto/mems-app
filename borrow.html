@@ -714,7 +714,9 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
   }
 }
 </style>
-  <script defer src="mems-seasonal.js?v=6"></script>
+  <link rel="stylesheet" href="mems-seasonal.css?v=6">
+  <link rel="stylesheet" href="mems-festival-scenes.css?v=1">
+  <script defer src="mems-seasonal.js?v=8"></script>
   <script defer src="mems-seasonal-preferences.js?v=2"></script>
 </head>
 <body class="mems-operation mems-borrow">
@@ -749,6 +751,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <!-- ====== HEADER ====== -->
 <canvas id="bgCanvas" style="position:fixed;top:0;left:0;right:0;bottom:0;width:100%;height:100%;z-index:0;pointer-events:none;"></canvas>
 
+<div class="mems-seasonal-snow" aria-hidden="true" hidden></div>
 <header class="header">
   <div class="header-top">
     <span class="hosp-badge">โรงพยาบาลพหลพลพยุหเสนา จ.กาญจนบุรี</span>
@@ -781,6 +784,14 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     padding:6px 14px;border-radius:20px;
     font-size:14px;font-weight:700;
   "></div>
+  <div class="mems-borrow-festival">
+    <span class="mems-seasonal-greeting" hidden><span data-seasonal-label></span><button type="button" data-seasonal-toggle hidden>หยุดเอฟเฟกต์</button></span>
+    <span class="mems-seasonal-art" aria-hidden="true" hidden>
+      <img class="mems-seasonal-scene" alt="" decoding="async" hidden>
+      <svg class="mems-seasonal-illustration" viewBox="0 0 180 84" focusable="false"><use data-seasonal-illustration></use></svg>
+    </span>
+    <span class="mems-seasonal-preview-notice" data-seasonal-preview-notice hidden>โหมดดูตัวอย่าง · <a href="borrow.html">กลับหน้ายืม–คืนปกติ</a></span>
+  </div>
   <button type="button" class="mems-kiosk-refresh" id="memsKioskRefresh">รีเฟรชหน้าจอ</button>
 </header>
 <div id="memsKioskRefreshStatus" class="mems-kiosk-refresh-status" role="status" aria-live="polite" hidden>
@@ -1225,6 +1236,9 @@ function setShift(s) {
 window.addEventListener('DOMContentLoaded', async () => {
   const profile = await memsGuard('borrow');
   if (!profile) return;
+  window.dispatchEvent(new CustomEvent('mems:seasonal-authenticated', {
+    detail: { canPreview: memsIsSuperAdmin(profile) }
+  }));
   await memsInitEquipmentLifecycle();
   if (typeof memsLoadQrScannerSetting === 'function') await memsLoadQrScannerSetting();
   if (memsIsAdmin()) document.getElementById('backdateCard').style.display = '';
