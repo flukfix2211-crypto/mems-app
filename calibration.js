@@ -1381,10 +1381,10 @@
       const rightText = split + 14;
       doc.setDrawColor(130, 140, 145).setLineWidth(.5);
       doc.line(split, 132, split, 263);
-      const labelValue = (label, value, x, y, width = 220) => {
+      const labelValue = (label, value, x, y, width = 220, labelWidth = 62) => {
         text(label + " :", x, y, 11);
-        const lines = doc.splitTextToSize(String(value || "—"), width - 62);
-        text(lines, x + 62, y, 11);
+        const lines = doc.splitTextToSize(String(value || "—"), width - labelWidth);
+        text(lines, x + labelWidth, y, 11);
       };
       labelValue("Detail", snapshot.name || typeNames[record.method], colLeft, 145, 238);
       labelValue("Manufacture", snapshot.manufacturer, colLeft, 169, 238);
@@ -1396,8 +1396,10 @@
       labelValue("Section", record.department, rightText, 193, right - rightText);
       labelValue("Temperature", display(record.ambient_temperature) + " ± 2 °C", rightText, 217, 150);
       labelValue("Humidity", display(record.relative_humidity) + " ±5% R.H.", rightText + 155, 217, right - (rightText + 155));
-      labelValue("Tested Date", dateThai(record.calibrated_on), colLeft, 265, 238);
-      labelValue("Appr. Date", dateThai(record.calibrated_on), rightText, 265, right - rightText);
+      doc.setFont(certificateFont, "normal").setFontSize(11);
+      const calibrationDateLabelWidth = Math.max(62, doc.getTextWidth("Calibration Date :") + 8);
+      labelValue("Calibration Date", dateThai(record.calibrated_on), colLeft, 265, 238, calibrationDateLabelWidth);
+      labelValue("Issue Date", dateThai(record.calibrated_on), rightText, 265, right - rightText);
       doc.setDrawColor(45, 55, 60).setLineWidth(.8).line(left + 45, 278, right - 45, 278);
     };
     const drawCertificatePage = record => {
@@ -1405,6 +1407,15 @@
       drawDetails(record);
     };
     const certificatePages = [];
+    const resultsHeadingPages = new Set();
+    const resultsTableTop = 306;
+    const drawResultsHeading = (record, tableCenter) => {
+      drawCertificatePage(record);
+      const pageNumber = doc.internal.getCurrentPageInfo().pageNumber;
+      if (resultsHeadingPages.has(pageNumber)) return;
+      resultsHeadingPages.add(pageNumber);
+      text("Calibration Results", tableCenter, 295, 13, { align: "center" });
+    };
     const drawStandardTable = (record, startY, onPage, workbook = false) => {
       const references = standardRows(record.standard_reference);
       doc.autoTable({
@@ -1492,11 +1503,13 @@
           }, ...tables.filter(table => !usesNibpWorkbook(record.method, table.sheetIndex)));
         }
       }
+      if (tables.length) finalY = resultsTableTop;
       for (const { head, rows, xray, grouped } of tables) {
         const resultTableWidth = 399;
+        const tableCenter = xray ? pageW / 2 : left + 42 + resultTableWidth / 2;
         doc.autoTable({
           startY: finalY,
-          margin: { left: left + 42, right: left + 42, top: 290, bottom: 55 },
+          margin: { left: left + 42, right: left + 42, top: resultsTableTop, bottom: 55 },
           head,
           body: rows,
           theme: "grid",
@@ -1506,7 +1519,7 @@
           tableWidth: xray ? "auto" : resultTableWidth,
           columnStyles: xray || grouped ? {} : { 0: { cellWidth: 98 }, 1: { cellWidth: 98 }, 2: { cellWidth: 85 }, 3: { cellWidth: 118 } },
           rowPageBreak: "avoid",
-          didDrawPage: () => drawCertificatePage(record)
+          didDrawPage: () => drawResultsHeading(record, tableCenter)
         });
         finalY = doc.lastAutoTable.finalY + 4;
       }
