@@ -93,6 +93,10 @@
           display: none; position: absolute; inset: 0 auto 0 calc(50% - 29px);
           width: 58px; height: 62px; background-repeat: no-repeat; background-size: 400% 200%;
         }
+        .mems-save-popup[data-costume-demo] .mems-save-track { width: 220px; max-width: 58vw; height: 106px; }
+        .mems-save-popup[data-costume-demo] .mems-save-track img,
+        .mems-save-popup[data-costume-demo] .mems-save-runner { width: 90px; height: 103px; }
+        .mems-save-popup[data-costume-demo] .mems-save-runner { left: calc(50% - 45px); }
         .mems-save-fireworks { display: none; }
         .mems-save-popup::backdrop { pointer-events: none; background: transparent; }
         @media (prefers-reduced-motion: no-preference) {
@@ -166,6 +170,8 @@
       document.body.append(popup);
     }
 
+    if (previewCostume) popup.setAttribute('data-costume-demo', '');
+    else popup.removeAttribute('data-costume-demo');
     label.textContent = previewCostume ? 'ตัวอย่างชุดมาสคอต' : 'กำลังบันทึก…';
     paintCostume();
     popup.hidden = false;
@@ -185,6 +191,7 @@
     try {
       if (pending === 1) show();
       else if (replaceDemo) {
+        popup?.removeAttribute('data-costume-demo');
         if (label) label.textContent = 'กำลังบันทึก…';
         paintCostume();
         refreshCostume();
