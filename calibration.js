@@ -1539,7 +1539,7 @@
           centerX, signY + 30, 10, { align: "center", maxWidth: width });
       };
       const signerWidth = (right - left) / 2;
-      drawSigner(workbookLayout ? "Calibration by" : "Tested by", signatories.tested, record.operator_name,
+      drawSigner(workbookLayout ? "Calibration by" : "Calibrated by", signatories.tested, record.operator_name,
         left, signerWidth, signerSettings.preferences.tested);
       drawSigner("Approved by", signatories.approved, "", right - signerWidth, signerWidth, signerSettings.preferences.approved);
       if (workbookLayout) {
