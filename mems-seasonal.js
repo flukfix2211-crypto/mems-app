@@ -62,8 +62,26 @@
   });
   motion.addEventListener('change', renderSnow);
 
+  let preferences = null;
+  let authenticated = false;
+  let pendingPreferences = false;
+
+  async function refreshPreferences() {
+    if (!authenticated || pendingPreferences) return;
+    pendingPreferences = true;
+    try {
+      preferences = await fetchMemsSeasonalPreferences();
+      render();
+    } catch {
+      // Keep the last confirmed settings (or the plain header on a first load).
+    } finally {
+      pendingPreferences = false;
+    }
+  }
+
   function render() {
-    const theme = getSeason();
+    const season = getSeason();
+    const theme = season && preferences?.[season.id] === true ? season : null;
     if (!theme) {
       delete header.dataset.seasonalTheme;
       greeting.hidden = true;
@@ -82,11 +100,21 @@
     greeting.hidden = false;
   }
 
-  render();
-  window.addEventListener('pageshow', render);
-  document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) render();
+  window.addEventListener('mems:seasonal-authenticated', () => {
+    authenticated = true;
+    void refreshPreferences();
   });
-  // Leave kiosk tabs current even if no one reloads them at midnight.
-  window.setInterval(render, 60_000);
+  function revisit() {
+    render();
+    void refreshPreferences();
+  }
+  window.addEventListener('pageshow', revisit);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) revisit();
+  });
+  // Follow midnight and central switches on unattended kiosk tabs.
+  window.setInterval(() => {
+    render();
+    if (!document.hidden && getSeason()) void refreshPreferences();
+  }, 60_000);
 })();

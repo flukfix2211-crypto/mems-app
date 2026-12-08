@@ -265,7 +265,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
   <link rel="stylesheet" href="mems-auth-theme.css?v=20261126-login-colors-1">
 <link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
   <link rel="stylesheet" href="mems-seasonal.css?v=2">
-  <script src="mems-seasonal.js?v=2" defer></script>
+  <script src="mems-seasonal.js?v=3" defer></script>
 </head>
 <body class="mems-home">
 
@@ -416,12 +416,14 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <script src="vendor/supabase.js"></script>
 <script src="supabase-client.js?v=20261117-return-checks-1"></script>
 <script src="auth.js?v=calibration-1"></script>
+<script src="mems-seasonal-preferences.js?v=1"></script>
 <script src="mems-clock.js?v=20260924-clock-status-1"></script>
 <script>
 
   window.addEventListener('DOMContentLoaded', async () => {
     const profile = await memsGuard(null); // แค่ login พอ ไม่บังคับสิทธิ์หน้าใดหน้าหนึ่ง
     if (!profile) return;
+    window.dispatchEvent(new Event('mems:seasonal-authenticated'));
     document.getElementById('homeAccountName').textContent = profile.display_name || profile.username;
     document.querySelectorAll('[data-perm]').forEach(el => {
       const key = el.dataset.perm;

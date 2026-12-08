@@ -243,6 +243,20 @@ body{background:#0c6173!important;background-image:none!important}
     <div class="auto-save-note"><span aria-hidden="true">✓</span><span>บันทึกอัตโนมัติเมื่อกดสวิตช์ และมีผลกับหน้าเตรียมเครื่องมือทันที</span></div>
   </div>
 
+  <section class="card ready-settings-card" aria-labelledby="seasonalSettingsTitle">
+    <div class="ready-settings-head">
+      <div>
+        <h2 id="seasonalSettingsTitle">ธีมเทศกาลหน้าหลัก</h2>
+        <p>เปิดหรือปิดได้ทีละเทศกาล มีผลกับผู้ใช้ทุกคน และแสดงเฉพาะช่วงวันที่ระบุตามเวลาไทย</p>
+      </div>
+    </div>
+    <div id="seasonalSettingsList" class="ready-settings-list"></div>
+    <div class="auto-save-note">
+      <span id="seasonalSettingsStatus" role="status">กำลังโหลดการตั้งค่า…</span>
+      <button id="seasonalSettingsRetry" type="button" class="preset-btn" hidden>ลองใหม่</button>
+    </div>
+  </section>
+
   <div class="card">
     <div class="ctrl-row">
       <div style="font-size:14px;color:var(--muted)">บัญชีทั้งหมดในระบบ — เฉพาะแอดมินเท่านั้นที่เข้าหน้านี้ได้</div>
@@ -387,6 +401,8 @@ body{background:#0c6173!important;background-image:none!important}
 <script src="vendor/supabase.js"></script>
 <script src="mems-save-feedback.js?v=4"></script><script src="supabase-client.js?v=20261117-return-checks-1"></script>
 <script src="auth.js?v=calibration-1"></script>
+<script src="mems-seasonal-preferences.js?v=1"></script>
+<script src="mems-seasonal-admin.js?v=1"></script>
 <script>
 let allUsers = [];
 let editingUserId = null; // null = create mode
@@ -946,6 +962,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     loadQrFeatureSetting();
     loadReturnReceiptFeatureSetting();
     loadReadyEquipmentFeatureSettings();
+    loadMemsSeasonalSettings();
     loadUsers();
   }
 });
