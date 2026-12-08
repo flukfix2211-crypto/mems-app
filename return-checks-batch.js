@@ -14,7 +14,10 @@ async function memsLoadReturnChecks() {
     const enabled = await fetchReturnReceiptEnabled();
     document.querySelector('.return-check-card').hidden = !enabled;
     if (!enabled) return;
-    const rows = await fetchPendingEquipmentReturns();
+    const [rows, canCancel] = await Promise.all([
+      fetchPendingEquipmentReturns(),
+      memsReturnCancellationAvailable()
+    ]);
     rows.sort((a, b) => Date.parse(a.record.recorded_at) - Date.parse(b.record.recorded_at) || Number(a.return_id) - Number(b.return_id));
     const availableIds = new Set(rows.map(row => String(row.return_id)));
     for (const id of memsSelectedReturnChecks) if (!availableIds.has(id)) memsSelectedReturnChecks.delete(id);
@@ -67,6 +70,15 @@ async function memsLoadReturnChecks() {
       meta.textContent = `หน่วยงาน ${record.ward} · ผู้แจ้งคืน ${record.staff_name} · ${when}`;
       details.append(title, meta);
       item.append(selectLabel, details);
+      if (canCancel) {
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'return-check-remove';
+        remove.textContent = 'ลบแจ้งคืน';
+        remove.setAttribute('aria-label', `ลบแจ้งคืน ${title.textContent}`);
+        remove.onclick = () => memsOpenCancelReturnCheck(row, remove);
+        item.append(remove);
+      }
       list.append(item);
       checkboxes.push(checkbox);
       checkbox.addEventListener('change', () => {
@@ -210,6 +222,96 @@ async function memsOpenReturnCheckBatch(rows, opener) {
     namePlaceholder.text = 'โหลดรายชื่อไม่สำเร็จ';
     error.textContent = 'กรุณาปิดหน้าต่างแล้วเปิดใหม่เพื่อลองอีกครั้ง';
   }
+}
+
+async function memsReturnCancellationAvailable() {
+  // A code deployment without the database migration must not show a dead action.
+  try {
+    const { data, error } = await supabase.from('app_settings').select('bool_value')
+      .eq('id', 'return_cancel_enabled').limit(1);
+    return !error && data?.[0]?.bool_value === true;
+  } catch {
+    return false;
+  }
+}
+
+function memsOpenCancelReturnCheck(row, opener) {
+  if (memsReturnChecksLoading || memsReturnChecksSaving) return;
+  const dialog = document.createElement('dialog');
+  dialog.className = 'lifecycle-return-confirm return-check-dialog';
+  dialog.setAttribute('aria-labelledby', 'cancelReturnCheckTitle');
+  const form = document.createElement('form');
+  form.innerHTML = `
+    <h2 id="cancelReturnCheckTitle">ลบรายการแจ้งคืน</h2>
+    <p id="cancelReturnCheckEquipment"></p>
+    <p>ใช้เมื่อไม่ได้รับเครื่องจริงเท่านั้น ระบบจะให้ยืมต่อจากครั้งเดิมและไม่นับรายการนี้เป็นการคืน</p>
+    <label for="cancelReturnReason">เหตุผล</label>
+    <select id="cancelReturnReason" class="field" required>
+      <option value="">— เลือกเหตุผล —</option>
+      <option value="ward_returned_by_mistake">หน่วยงานกดคืนผิด</option>
+      <option value="other">อื่น ๆ (ระบุหมายเหตุ)</option>
+    </select>
+    <label for="cancelReturnNote">หมายเหตุเพิ่มเติม</label>
+    <textarea class="field" id="cancelReturnNote" maxlength="300" rows="2"></textarea>
+    <p class="return-check-error" role="alert"></p>
+    <div class="lifecycle-return-confirm-actions">
+      <button type="button">กลับ</button>
+      <button type="submit" class="return-check-remove">ลบแจ้งคืนและให้ยืมต่อ</button>
+    </div>`;
+  const record = row.record;
+  form.querySelector('#cancelReturnCheckEquipment').textContent =
+    `${record.equipment_name} No.${record.equipment_number} · ${record.ward}`;
+  const reason = form.querySelector('#cancelReturnReason');
+  const note = form.querySelector('#cancelReturnNote');
+  const message = form.querySelector('[role=alert]');
+  const save = form.querySelector('button[type=submit]');
+  function validate() {
+    note.required = reason.value === 'other';
+    save.disabled = !reason.value || (note.required && !note.value.trim());
+  }
+  reason.onchange = note.oninput = validate;
+  validate();
+  form.querySelector('button[type=button]').onclick = () => dialog.close();
+  dialog.append(form);
+  dialog.addEventListener('cancel', event => { if (memsReturnChecksSaving) event.preventDefault(); });
+  dialog.addEventListener('close', () => { dialog.remove(); opener?.focus(); });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (memsReturnChecksSaving || save.disabled) return;
+    memsReturnChecksSaving = true;
+    const controls = [...form.querySelectorAll('button,select,textarea')];
+    controls.forEach(control => { control.disabled = true; });
+    message.textContent = '';
+    try {
+      await memsWithSaveFeedback(async () => {
+        const { error } = await supabase.rpc('mems_cancel_pending_equipment_return', {
+          p_return_id: row.return_id,
+          p_reason: reason.value,
+          p_remark: note.value.trim() || null
+        });
+        if (error) {
+          if (error.code === 'PGRST202') throw new Error('ระบบยังไม่เปิดใช้การลบแจ้งคืน');
+          throw error;
+        }
+      });
+    } catch (error) {
+      message.textContent = error.message || 'ลบแจ้งคืนไม่สำเร็จ กรุณารีเฟรชรายการ';
+      controls.forEach(control => { control.disabled = false; });
+      validate();
+      return;
+    } finally {
+      memsReturnChecksSaving = false;
+    }
+    memsSelectedReturnChecks.delete(String(row.return_id));
+    dialog.close();
+    await memsLoadReturnChecks();
+    document.getElementById('refreshReturnChecks').focus();
+    document.dispatchEvent(new CustomEvent('mems-equipment-status-changed'));
+    toast('ลบแจ้งคืนแล้ว เครื่องยังยืมอยู่ต่อจากรายการเดิม');
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+  reason.focus();
 }
 
 document.getElementById('refreshReturnChecks').addEventListener('click', async () => {

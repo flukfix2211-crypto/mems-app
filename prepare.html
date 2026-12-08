@@ -163,6 +163,17 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <link rel="stylesheet" href="return-checks-batch.css?v=20261117-1">
 <link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
 <link rel="stylesheet" href="prepare-borrowed-search.css?v=20261203-2">
+<style>
+.return-check-remove { border: 1px solid #b63b3b; background: #fff4f4; color: #922929; border-radius: 10px; min-height: 40px; padding: 8px 12px; font: inherit; font-weight: 700; cursor: pointer; }
+.return-check-remove:hover:not(:disabled) { background: #ffe3e3; }
+.return-check-remove:focus-visible { outline: 2px solid #922929; outline-offset: 2px; }
+.return-check-remove:disabled { opacity: .5; cursor: not-allowed; }
+.return-check-item:has(.return-check-remove) { grid-template-columns: 92px minmax(0,1fr) auto; }
+@media (max-width: 600px) {
+  .return-check-item:has(.return-check-remove) { grid-template-columns: 72px minmax(0,1fr); }
+  .return-check-item .return-check-remove { grid-column: 2; justify-self: start; }
+}
+</style>
 </head>
 <body class="mems-operation mems-prepare">
 
@@ -724,7 +735,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <script src="equipment-photos.js?v=20261023-1"></script>
 <script src="equipment-lifecycle.js?v=20261204-save-feedback-1"></script>
 <script src="mems-controls.js?v=20261117-office-1"></script>
-<script src="return-checks-batch.js?v=20261204-save-feedback-1"></script>
+<script src="return-checks-batch.js?v=20261208-cancel-1"></script>
 <script src="prepare-borrowed-search.js?v=20261204-save-feedback-1"></script>
 </body>
 </html>

@@ -638,3 +638,50 @@ test("Siri preparation requires a linked account, readback and confirmation befo
     await db.close();
   }
 });
+
+test('cancel a mistaken pending return: audited, permission-checked, original custody and age restored', async () => {
+  const db = await setup(true);
+  const cancel = (id, reason = 'ward_returned_by_mistake', note = null) =>
+    db.query('select mems_cancel_pending_equipment_return($1,$2,$3)', [id,reason,note]);
+  try {
+    await db.exec('reset role; create table public.app_settings(id text primary key,bool_value boolean); grant select on public.app_settings to authenticated');
+    for (const file of ['20261117150000_return_receipt_setting.sql','20261208103000_cancel_pending_equipment_return.sql']) {
+      await db.exec(fs.readFileSync(path.join(root,'supabase/migrations',file),'utf8'));
+    }
+    await db.exec("set role authenticated; insert into assets(type,no) values('C2',1),('High Flow',1),('C2',2)");
+    const original = (await batch(db,'deliver',[item('C2')])).result[0].id;
+    await db.query("update borrow_records set recorded_at=now()-interval '5 days' where id=$1",[original]);
+    const before = (await db.query("select * from equipment_status where equipment_name='C2' and equipment_number='1'")).rows[0];
+    const hf = (await batch(db,'deliver',[item('High Flow')])).result[0].id;
+    const returned = (await batch(db,'return',[item('C2')])).result[0].id;
+    assert.equal((await db.query("select is_return_pending from equipment_status where equipment_name='C2' and equipment_number='1'")).rows[0].is_return_pending,true);
+    await db.exec("reset role; update user_profiles set role='user',permissions=array['borrow']::text[]; set role authenticated");
+    await assert.rejects(cancel(returned), /ไม่มีสิทธิ์/);
+    await db.exec("reset role; update user_profiles set permissions=array['prepare']::text[]; set role authenticated");
+    await assert.rejects(cancel(returned,'other','   '), /เหตุผล/);
+    await cancel(returned,'ward_returned_by_mistake','  ward confirmed device still present  ');
+    const after = (await db.query("select * from equipment_status where equipment_name='C2' and equipment_number='1'")).rows[0];
+    assert.deepEqual(after,before);
+    assert.equal(after.is_borrowed,true);
+    assert.equal(after.is_return_pending,false);
+    await assert.rejects(cancel(returned), /ไม่พบรายการ/);
+    await assert.rejects(db.query('select mems_confirm_equipment_return($1,$2)',[returned,'Receiver']), /ไม่พบรายการ/);
+    await assert.rejects(db.query('select * from private.equipment_return_cancellations'), /permission denied/);
+    await db.exec('reset role');
+    const audit = (await db.query('select * from private.equipment_return_cancellations')).rows[0];
+    assert.equal(String(audit.return_id),String(returned));
+    assert.equal(String(audit.loan_id),String(original));
+    assert.equal(audit.cancelled_by,user);
+    assert.equal(audit.reason,'ward_returned_by_mistake');
+    assert.equal(audit.remark,'ward confirmed device still present');
+    assert.equal(audit.original_return.action,'🟥 คืน');
+    assert.equal((await db.query('select count(*)::int n from borrow_records where id=$1',[hf])).rows[0].n,1);
+    await db.exec("update user_profiles set role='admin'; set role authenticated");
+    const validReturn = (await batch(db,'return',[item('C2')])).result[0].id;
+    await db.query('select mems_confirm_equipment_return($1,$2)',[validReturn,'Receiver']);
+    await assert.rejects(cancel(validReturn), /ตรวจรับแล้ว/);
+    assert.equal((await db.query("select is_borrowed from equipment_status where equipment_name='C2' and equipment_number='1'")).rows[0].is_borrowed,false);
+  } finally {
+    await db.close();
+  }
+});
