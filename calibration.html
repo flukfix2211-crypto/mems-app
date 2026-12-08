@@ -19,6 +19,17 @@
 <main class="pm-shell">
   <div class="notice" id="status" role="status">กำลังตรวจสิทธิ์ใช้งาน…</div>
   <div id="calWorkspace" hidden>
+  <section class="card" aria-label="พื้นที่จัดเก็บข้อมูลสอบเทียบ">
+    <div class="fields">
+      <label>ประเภทการเก็บข้อมูล<select id="calStorageKind"><option value="general">สอบเทียบทั่วไป</option><option value="fiscal">สอบเทียบประจำปีงบประมาณ</option></select></label>
+      <label id="calFolderLabel" hidden>โฟลเดอร์ปีงบประมาณ<select id="calFolder"></select></label>
+    </div>
+    <div id="calFolderCreate" hidden>
+      <label>ปีงบประมาณ (พ.ศ.)<input id="calNewFiscalYear" type="number" min="2500" max="2700" step="1" placeholder="เช่น 2570"></label>
+      <button id="calCreateFolder" type="button">+ สร้างโฟลเดอร์ปีงบประมาณ</button>
+    </div>
+    <p id="calStorageHint">บันทึกทะเบียนและผลสอบเทียบแยกตามพื้นที่จัดเก็บที่เลือก</p>
+  </section>
   <nav class="pm-tabs" aria-label="Mems Calibration">
     <button id="calNewTab" type="button" aria-pressed="true">01 ลงทะเบียนเครื่องมือ</button>
     <button id="calQueueTab" type="button" aria-pressed="false">02 ผู้ปฏิบัติการ</button>
