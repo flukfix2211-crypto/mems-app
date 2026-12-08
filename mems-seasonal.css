@@ -1,0 +1,148 @@
+.mems-seasonal-greeting[hidden] { display: none !important; }
+
+@media screen {
+  body.mems-home > .header[data-seasonal-theme="christmas"] {
+    --season-dark: #132d2b;
+    --season-mid: #1b443b;
+    --season-accent: #f4d39a;
+    --season-glow: #b84a452d;
+  }
+  body.mems-home > .header[data-seasonal-theme="new-year"] {
+    --season-dark: #171f3e;
+    --season-mid: #2a3654;
+    --season-accent: #ffe09b;
+    --season-glow: #e8ac4b2d;
+  }
+  body.mems-home > .header[data-seasonal-theme="valentine"] {
+    --season-dark: #39243c;
+    --season-mid: #5a2948;
+    --season-accent: #ffcadf;
+    --season-glow: #e8789e32;
+  }
+  body.mems-home > .header[data-seasonal-theme="songkran"] {
+    --season-dark: #103349;
+    --season-mid: #165668;
+    --season-accent: #bdf4ff;
+    --season-glow: #5adfd735;
+  }
+  body.mems-home > .header[data-seasonal-theme] {
+    background: radial-gradient(ellipse at 90% 100%, var(--season-glow), transparent 58%),
+      linear-gradient(115deg, var(--season-dark) 15%, var(--season-mid)) !important;
+    border-bottom-color: var(--season-accent) !important;
+  }
+  body.mems-home > .header[data-seasonal-theme] .mems-seasonal-greeting:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    grid-column: 1 / -1;
+    gap: .48em;
+    margin-top: .75rem;
+    padding: .22rem .67rem;
+    border: 1px solid currentColor;
+    border-radius: 99px;
+    background: #16233366;
+    color: var(--season-accent);
+    font-size: .8125rem;
+    font-weight: 700;
+    line-height: 1.45;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .mems-seasonal-greeting [data-seasonal-icon] {
+      transform-origin: center;
+      animation: mems-seasonal-sway 950ms ease-in-out 2;
+    }
+    @keyframes mems-seasonal-sway {
+      0%, 100% { transform: rotate(0); }
+      33% { transform: translateY(-2px) rotate(-10deg); }
+      67% { transform: translateY(-2px) rotate(10deg); }
+    }
+  }
+}
+@media print {
+  .mems-seasonal-greeting { display: none !important; }
+}
+
+.mems-seasonal-snow[hidden],
+.mems-seasonal-greeting [hidden] { display: none !important; }
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .mems-seasonal-snow:not([hidden]) {
+    position: fixed;
+    inset: 0;
+    overflow: hidden;
+    z-index: 11;
+    /* Brightest at the top, almost invisible where most controls live. */
+    mask-image: linear-gradient(#000 0%, #0007 29%, #0003 60%, #0001);
+    pointer-events: none;
+  }
+  .mems-seasonal-snow i {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-start: var(--flake-x);
+    width: var(--flake-size);
+    height: var(--flake-size);
+    background: #f8fdff;
+    border-radius: 50%;
+    box-shadow: 0 0 2px #6d98b5;
+    opacity: .56;
+    animation: mems-seasonal-fall var(--flake-time) var(--flake-delay) linear infinite;
+  }
+  @keyframes mems-seasonal-fall {
+    from { transform: translate3d(0, -8px, 0); }
+    to { transform: translate3d(18px, 102vh, 0); }
+  }
+  @media (max-width: 600px) {
+    .mems-seasonal-snow i:nth-child(n+8) { display: none; }
+  }
+}
+@media print, (prefers-reduced-motion: reduce) {
+  .mems-seasonal-snow { display: none !important; }
+}
+
+@media screen {
+  body.mems-home .header [data-seasonal-toggle]:not([hidden]) {
+    min-height: 24px;
+    padding: 0 .32rem;
+    border: 0;
+    border-radius: .28rem;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: .16em;
+    cursor: pointer;
+  }
+  body.mems-home .header [data-seasonal-toggle]:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+  }
+}
+
+.mems-seasonal-preview-notice[hidden] { display: none !important; }
+@media screen {
+  body.mems-home > .header[data-seasonal-theme="lunar-new-year"] {
+    --season-dark: #421d28;
+    --season-mid: #711d25;
+    --season-accent: #ffdd96;
+    --season-glow: #ec9d4a30;
+  }
+  body.mems-home > .header[data-seasonal-theme="halloween"] {
+    --season-dark: #282138;
+    --season-mid: #50344e;
+    --season-accent: #ffd2a0;
+    --season-glow: #f7854340;
+  }
+  body.mems-home > .header[data-seasonal-theme="loy-krathong"] {
+    --season-dark: #162842;
+    --season-mid: #225361;
+    --season-accent: #ffe4aa;
+    --season-glow: #e8ba5d32;
+  }
+  .mems-seasonal-preview-notice {
+    grid-column: 1 / -1;
+    margin-top: .7rem;
+    font-size: .8125rem;
+    color: #fff;
+  }
+  .mems-seasonal-preview-notice a { color: inherit; text-decoration: underline; }
+}
