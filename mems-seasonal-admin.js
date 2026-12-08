@@ -14,7 +14,10 @@ function loadMemsSeasonalSettings() {
     row.className = 'ready-setting-row';
     // Only the fixed labels and dates from MEMS_SEASONAL_OPTIONS are interpolated.
     row.innerHTML = `<div><div class="ready-setting-name">${name}</div><div class="feature-desc">${dates}</div></div>
-      <button class="feature-switch" type="button" role="switch" aria-label="${name}" aria-checked="false" disabled></button>`;
+      <div class="seasonal-admin-actions">
+        <a href="index.html?seasonal-preview=${encodeURIComponent(key)}" target="_blank" rel="noopener" aria-label="ดูตัวอย่างธีม${name}">ดูตัวอย่าง</a>
+        <button class="feature-switch" type="button" role="switch" aria-label="${name}" aria-checked="false" disabled></button>
+      </div>`;
     const button = row.querySelector('button');
     rows.set(key, {row, button});
     list.append(row);

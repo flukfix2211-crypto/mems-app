@@ -34,3 +34,29 @@ test('New Year greeting shows the coming Gregorian year and stays the same after
     ['2027-12-31T17:00:00Z', 'Happy New Year 2028']
   ]) assert.equal(getSeason(new Date(date))?.label, label);
 });
+
+test('mixed calendars, Bangkok date boundaries, and per-theme fallback on overlap', () => {
+  for (const [instant, expected] of [
+    ['2027-02-05T16:59:59Z', undefined],
+    ['2027-02-05T17:00:00Z', 'lunar-new-year'],
+    ['2027-02-08T17:00:00Z', undefined],
+    ['2028-01-25T17:00:00Z', 'lunar-new-year'],
+    ['2029-02-13T17:00:00Z', 'lunar-new-year'],
+    ['2027-10-28T17:00:00Z', 'halloween'],
+    ['2027-10-31T17:00:00Z', undefined],
+    ['2027-11-11T17:00:00Z', 'loy-krathong'],
+    ['2027-11-13T17:00:00Z', undefined],
+    ['2028-11-01T01:00:00Z', undefined]
+  ]) assert.equal(getSeason(new Date(instant))?.id, expected);
+  assert.equal(getSeason(new Date('2029-02-14T00:00:00Z'), {
+    'lunar-new-year': false, valentine: true
+  })?.id, 'valentine');
+});
+
+test('preview is independent of seasonal date and rejects unknown themes', () => {
+  const { getPreview } = require('../mems-seasonal.js');
+  const now = new Date('2026-12-08T00:00:00Z');
+  assert.equal(getPreview('loy-krathong', now)?.id, 'loy-krathong');
+  assert.equal(getPreview('new-year', now)?.label, 'Happy New Year 2027');
+  assert.equal(getPreview('invalid-id', now), null);
+});

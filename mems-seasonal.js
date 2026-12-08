@@ -6,25 +6,61 @@
     year: 'numeric', month: 'numeric', day: 'numeric'
   });
 
+  // Gregorian civil dates from the Hong Kong Observatory conversion tables.
+  // Use the published dates rather than browser Chinese calendar conversions.
+  const lunarNewYear = {
+    2026: [2, 17], 2027: [2, 6], 2028: [1, 26], 2029: [2, 13], 2030: [2, 3],
+    2031: [1, 23], 2032: [2, 11], 2033: [1, 31], 2034: [2, 19]
+  };
+  // Thailand.go.th (2026) and the published Thai lunar calendar projection (2027).
+  // Add future Thai lunar dates once checked; never guess from a Western full moon.
+  const loyKrathong = { 2026: [11, 24], 2027: [11, 13] };
+
+  function dateDistance(known, year, month, day) {
+    if (!known) return Infinity;
+    return (Date.UTC(year, month - 1, day) - Date.UTC(year, known[0] - 1, known[1])) / 86400000;
+  }
+
   const themes = [
     { id: 'christmas', label: 'สุขสันต์วันคริสต์มาส', icon: '🎄', includes: date => date >= 1208 && date <= 1226 },
     { id: 'new-year', label: 'Happy New Year', icon: '🎄', includes: date => date >= 1227 || date <= 105 },
+    { id: 'lunar-new-year', label: 'สุขสันต์วันตรุษจีน', icon: '🏮', includes: (_, year, month, day) => {
+      const distance = dateDistance(lunarNewYear[year], year, month, day);
+      return distance >= 0 && distance <= 2;
+    } },
     { id: 'valentine', label: 'สุขสันต์วันวาเลนไทน์', icon: '♥', includes: date => date >= 212 && date <= 215 },
-    { id: 'songkran', label: 'สุขสันต์วันสงกรานต์', icon: '💧', includes: date => date >= 411 && date <= 416 }
+    { id: 'songkran', label: 'สุขสันต์วันสงกรานต์', icon: '💧', includes: date => date >= 411 && date <= 416 },
+    { id: 'halloween', label: 'Happy Halloween', icon: '🎃', includes: date => date >= 1029 && date <= 1031 },
+    { id: 'loy-krathong', label: 'สุขสันต์วันลอยกระทง', icon: '🪷', includes: (_, year, month, day) => {
+      const distance = dateDistance(loyKrathong[year], year, month, day);
+      return distance >= -1 && distance <= 0;
+    } }
   ];
 
-  function getSeason(now = new Date()) {
+  function civilDate(now) {
     const parts = thailandDate.formatToParts(now);
-    const month = Number(parts.find(part => part.type === 'month').value);
-    const day = Number(parts.find(part => part.type === 'day').value);
-    const theme = themes.find(theme => theme.includes(month * 100 + day));
-    if (!theme) return null;
-    if (theme.id !== 'new-year') return theme;
-    const year = Number(parts.find(part => part.type === 'year').value) + (month === 12 ? 1 : 0);
-    return { ...theme, label: `${theme.label} ${year}` };
+    return Object.fromEntries(parts.filter(part => part.type !== 'literal').map(part => [part.type, Number(part.value)]));
   }
 
-  if (typeof module !== 'undefined' && module.exports) module.exports = { getSeason };
+  function formatTheme(theme, year, month, preview = false) {
+    if (!theme) return null;
+    if (theme.id !== 'new-year') return theme;
+    const greetingYear = year + ((preview ? month > 1 : month === 12) ? 1 : 0);
+    return { ...theme, label: `${theme.label} ${greetingYear}` };
+  }
+
+  function getSeason(now = new Date(), enabled) {
+    const {year, month, day} = civilDate(now);
+    const theme = themes.find(theme => (!enabled || enabled[theme.id] === true) && theme.includes(month * 100 + day, year, month, day));
+    return formatTheme(theme, year, month);
+  }
+
+  function getPreview(id, now = new Date()) {
+    const {year, month} = civilDate(now);
+    return formatTheme(themes.find(theme => theme.id === id), year, month, true);
+  }
+
+  if (typeof module !== 'undefined' && module.exports) module.exports = { getSeason, getPreview };
   if (typeof document === 'undefined') return;
 
   const greeting = document.querySelector('.mems-home > .header .mems-seasonal-greeting');
@@ -32,6 +68,9 @@
   const header = greeting.closest('.header');
   const icon = greeting.querySelector('[data-seasonal-icon]');
   const label = greeting.querySelector('[data-seasonal-label]');
+  const previewNotice = document.querySelector('[data-seasonal-preview-notice]');
+  const previewKey = new URLSearchParams(location.search).get('seasonal-preview');
+  let preview = null;
   const santa = greeting.querySelector('[data-seasonal-santa]');
   const toggle = greeting.querySelector('[data-seasonal-toggle]');
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -57,7 +96,7 @@
 
   toggle.addEventListener('click', () => {
     paused = !paused;
-    try { localStorage.setItem('mems-seasonal-snow-paused', paused ? '1' : '0'); } catch {}
+    try { if (!preview) localStorage.setItem('mems-seasonal-snow-paused', paused ? '1' : '0'); } catch {}
     renderSnow();
   });
   motion.addEventListener('change', renderSnow);
@@ -67,7 +106,7 @@
   let pendingPreferences = false;
 
   async function refreshPreferences() {
-    if (!authenticated || pendingPreferences) return;
+    if (!authenticated || pendingPreferences || preview) return;
     pendingPreferences = true;
     try {
       preferences = await fetchMemsSeasonalPreferences();
@@ -80,8 +119,8 @@
   }
 
   function render() {
-    const season = getSeason();
-    const theme = season && preferences?.[season.id] === true ? season : null;
+    const theme = preview ?? (preferences ? getSeason(new Date(), preferences) : null);
+    previewNotice.hidden = !preview;
     if (!theme) {
       delete header.dataset.seasonalTheme;
       greeting.hidden = true;
@@ -93,16 +132,18 @@
     winter = theme.id === 'christmas' || theme.id === 'new-year';
     renderSnow();
     santa.hidden = !winter;
-    label.lang = theme.id === 'new-year' ? 'en' : 'th';
+    label.lang = ['new-year', 'halloween'].includes(theme.id) ? 'en' : 'th';
     icon.textContent = theme.icon;
     label.textContent = theme.label;
     header.dataset.seasonalTheme = theme.id;
     greeting.hidden = false;
   }
 
-  window.addEventListener('mems:seasonal-authenticated', () => {
+  window.addEventListener('mems:seasonal-authenticated', event => {
     authenticated = true;
-    void refreshPreferences();
+    if (event.detail?.canPreview && previewKey) preview = getPreview(previewKey);
+    if (preview) { paused = false; render(); }
+    else void refreshPreferences();
   });
   function revisit() {
     render();

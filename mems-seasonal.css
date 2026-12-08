@@ -117,3 +117,32 @@
     outline-offset: 2px;
   }
 }
+
+.mems-seasonal-preview-notice[hidden] { display: none !important; }
+@media screen {
+  body.mems-home > .header[data-seasonal-theme="lunar-new-year"] {
+    --season-dark: #421d28;
+    --season-mid: #711d25;
+    --season-accent: #ffdd96;
+    --season-glow: #ec9d4a30;
+  }
+  body.mems-home > .header[data-seasonal-theme="halloween"] {
+    --season-dark: #282138;
+    --season-mid: #50344e;
+    --season-accent: #ffd2a0;
+    --season-glow: #f7854340;
+  }
+  body.mems-home > .header[data-seasonal-theme="loy-krathong"] {
+    --season-dark: #162842;
+    --season-mid: #225361;
+    --season-accent: #ffe4aa;
+    --season-glow: #e8ba5d32;
+  }
+  .mems-seasonal-preview-notice {
+    grid-column: 1 / -1;
+    margin-top: .7rem;
+    font-size: .8125rem;
+    color: #fff;
+  }
+  .mems-seasonal-preview-notice a { color: inherit; text-decoration: underline; }
+}

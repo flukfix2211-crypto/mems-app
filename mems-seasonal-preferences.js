@@ -1,8 +1,11 @@
 const MEMS_SEASONAL_OPTIONS = [
   { key: 'christmas', name: 'คริสต์มาส', dates: '8–26 ธันวาคม' },
   { key: 'new-year', name: 'ปีใหม่', dates: '27 ธันวาคม – 5 มกราคม' },
+  { key: 'lunar-new-year', name: 'ตรุษจีน', dates: 'วันตรุษจีนและอีก 2 วันถัดมา (ปฏิทินถึง พ.ศ. 2577)' },
   { key: 'valentine', name: 'วาเลนไทน์', dates: '12–15 กุมภาพันธ์' },
-  { key: 'songkran', name: 'สงกรานต์', dates: '11–16 เมษายน' }
+  { key: 'songkran', name: 'สงกรานต์', dates: '11–16 เมษายน' },
+  { key: 'halloween', name: 'ฮาโลวีน', dates: '29–31 ตุลาคม' },
+  { key: 'loy-krathong', name: 'ลอยกระทง', dates: 'วันลอยกระทงและวันก่อนหน้า (ปฏิทินถึง พ.ศ. 2570)' }
 ];
 
 function memsSeasonalSettingId(key) {
