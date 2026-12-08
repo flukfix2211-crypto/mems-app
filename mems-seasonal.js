@@ -72,6 +72,8 @@
 
   if (typeof module !== 'undefined' && module.exports) module.exports = { getSeason, getPreview };
   if (typeof document === 'undefined') return;
+  window.memsSeasonAt = getSeason;
+  window.memsSeasonalIcon = id => seasonalArt[id]?.[0] ?? '';
 
   const greeting = document.querySelector('.mems-home > .header .mems-seasonal-greeting');
   if (!greeting) return;

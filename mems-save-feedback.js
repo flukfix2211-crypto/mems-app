@@ -7,6 +7,33 @@
   let pending = 0;
   let popup;
   let shownAsPopover = false;
+  let preferences = null, preferencesAt = -Infinity, preferenceRequest = null;
+  let stillCostume, runningCostume;
+
+  function paintCostume() {
+    if (!popup) return;
+    const theme = preferences && window.memsSeasonAt?.(new Date(), preferences);
+    const id = theme?.id;
+    if (id) popup.setAttribute('data-seasonal-costume', id);
+    else popup.removeAttribute('data-seasonal-costume');
+    const icon = id ? window.memsSeasonalIcon?.(id) || '' : '';
+    stillCostume.textContent = runningCostume.textContent = icon;
+  }
+
+  function refreshCostume() {
+    if (!window.memsSeasonAt?.() || typeof window.fetchMemsSeasonalPreferences !== 'function' ||
+        preferenceRequest || Date.now() - preferencesAt < 60_000) return;
+    // This cosmetic read never delays or changes the save, including on an offline terminal.
+    preferenceRequest = Promise.resolve()
+      .then(() => window.fetchMemsSeasonalPreferences())
+      .then(flags => {
+        preferences = flags;
+        preferencesAt = Date.now();
+        if (pending && !popup?.hidden) paintCostume();
+      })
+      .catch(() => {})
+      .finally(() => { preferenceRequest = null; });
+  }
 
   function show() {
     if (!pending || !document.body) return;
@@ -31,9 +58,30 @@
           display: none; position: absolute; inset: 0 auto 0 calc(50% - 29px);
           width: 58px; height: 62px; background-repeat: no-repeat; background-size: 400% 200%;
         }
+        .mems-save-costume { display: none; }
+        .mems-save-popup[data-seasonal-costume] .mems-save-costume {
+          display: block; position: absolute; pointer-events: none; white-space: nowrap;
+          font: 14px/1 "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+        }
+        .mems-save-costume.still { inset: 12px auto auto calc(50% + 10px); }
+        .mems-save-costume.running { inset: 12px auto auto 44px; }
+        .mems-save-popup[data-seasonal-costume="christmas"] .mems-save-costume,
+        .mems-save-popup[data-seasonal-costume="new-year"] .mems-save-costume {
+          width: 26px; height: 13px; font-size: 0; top: 0;
+          background: url("${new URL('mems-santa-hat.svg?v=1', source).href}") center/contain no-repeat;
+        }
+        .mems-save-popup[data-seasonal-costume] .mems-save-costume.still {
+          margin-left: -1px;
+        }
+        .mems-save-popup:is([data-seasonal-costume="christmas"], [data-seasonal-costume="new-year"]) .mems-save-costume.still {
+          left: calc(50% - 12px);
+        }
+        .mems-save-popup:is([data-seasonal-costume="christmas"], [data-seasonal-costume="new-year"]) .mems-save-costume.running {
+          left: 20px;
+        }
         .mems-save-popup::backdrop { pointer-events: none; background: transparent; }
         @media (prefers-reduced-motion: no-preference) {
-          .mems-save-track.has-run-sprite img { visibility: hidden; }
+          .mems-save-track.has-run-sprite img, .mems-save-track.has-run-sprite .mems-save-costume.still { visibility: hidden; }
           .mems-save-track.has-run-sprite .mems-save-runner {
             display: block;
             animation: mems-save-run-frames .48s steps(1, end) infinite, mems-save-run-lane 1.15s linear infinite;
@@ -73,7 +121,12 @@
       track.setAttribute('aria-hidden', 'true');
       const runner = document.createElement('span');
       runner.className = 'mems-save-runner';
-      track.append(image, runner);
+      stillCostume = document.createElement('span');
+      stillCostume.className = 'mems-save-costume still';
+      runningCostume = document.createElement('span');
+      runningCostume.className = 'mems-save-costume running';
+      runner.append(runningCostume);
+      track.append(image, runner, stillCostume);
       const sprite = new Image();
       sprite.addEventListener('load', () => {
         runner.style.backgroundImage = 'url("' + spriteUrl + '")';
@@ -86,7 +139,9 @@
       document.body.append(popup);
     }
 
+    paintCostume();
     popup.hidden = false;
+    refreshCostume();
     if (typeof popup.showPopover === 'function') {
       popup.setAttribute('popover', 'manual');
       try { popup.showPopover(); shownAsPopover = true; }
