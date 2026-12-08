@@ -30,7 +30,7 @@ function setup({ popover = true, failure = false } = {}) {
   runInNewContext(source, { window, document, URL, Image,
     setTimeout: (fn, ms) => { assert.equal(ms, 3000); timers.push({ fn, at: now + ms }); }
   });
-  return { save: window.memsWithSaveFeedback, head, body, get sprite() { return sprite; }, get popup() { return body.kids[0]; },
+  return { save: window.memsWithSaveFeedback, preview: window.memsPreviewSaveCostume, head, body, get sprite() { return sprite; }, get popup() { return body.kids[0]; },
     advance(ms) { now += ms; while (timers[0]?.at <= now) timers.shift().fn(); }
   };
 }
@@ -92,4 +92,20 @@ test('fallback and early failures still hold the indicator, without replacing th
     await handled;
     assert.equal(state.popup.hidden,true);
   }
+});
+
+test('costume demo never starts a write, and a real save takes precedence', async () => {
+  const state = setup();
+  assert.equal(await state.preview('unknown-theme'), false);
+  const demo = state.preview('valentine');
+  assert.equal(state.popup.kids[1].textContent, 'ตัวอย่างชุดมาสคอต');
+  assert.equal(await state.preview('christmas'), false);
+  let writes = 0;
+  const saved = state.save(() => { writes++; return 'saved'; });
+  assert.equal(state.popup.kids[1].textContent, 'กำลังบันทึก…');
+  assert.equal(writes, 1);
+  state.advance(3000);
+  assert.equal(await demo, true);
+  assert.equal(await saved, 'saved');
+  assert.equal(state.popup.hidden, true);
 });

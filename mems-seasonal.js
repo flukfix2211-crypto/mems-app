@@ -83,6 +83,7 @@
   const previewKey = new URLSearchParams(location.search).get('seasonal-preview');
   const borrowPreviewLink = previewNotice.querySelector('[data-seasonal-preview-borrow]');
   let preview = null;
+  window.memsSeasonalPreviewTheme = () => preview?.id;
   const art = document.querySelector('.mems-seasonal-art');
   const artGlyph = art.querySelector('[data-seasonal-illustration]');
   const scene = art.querySelector('.mems-seasonal-scene');
