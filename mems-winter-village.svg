@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 68">
+  <defs>
+    <g id="tree">
+      <path d="M20 0c2 8 6 14 12 20l-7-1c4 7 9 13 15 18l-10-2c4 7 9 13 14 16H-4c6-5 10-10 14-16L0 37c6-5 11-11 15-18l-7 1C14 14 18 8 20 0Z" fill="currentColor"/>
+      <path d="M20 2c3 8 6 12 11 17l-8-3-4 1-8 2c5-5 7-10 9-17Zm-6 22c3 3 8 6 15 5l7 6c-12 1-17-5-26-5l4-6Z" fill="#c6deed" opacity=".58"/>
+    </g>
+    <g id="cabin">
+      <path d="M4 18h35v24H4z" fill="#25475d"/>
+      <path d="M0 20 21 2l22 18h-5L21 9 5 20Z" fill="#e5f2fa"/>
+      <path d="M32 5h5v9h-5z" fill="#afc9db"/>
+      <path d="M9 24h6v8H9zm18 0h6v8h-6zM18 30h6v12h-6z" fill="#ffc760"/>
+      <path d="M12 24v8m18-8v8" stroke="#805b3b" opacity=".8"/>
+    </g>
+  </defs>
+  <use href="#tree" transform="translate(7 11) scale(.94)" color="#365f79"/>
+  <use href="#tree" transform="translate(47 27) scale(.67)" color="#477b95"/>
+  <use href="#tree" transform="translate(85 6) scale(1.05)" color="#376481"/>
+  <use href="#tree" transform="translate(127 32) scale(.57)" color="#4c819b"/>
+  <use href="#cabin" transform="translate(151 26) scale(.9)"/>
+  <use href="#tree" transform="translate(193 22) scale(.76)" color="#3d6b88"/>
+  <use href="#cabin" transform="translate(228 14) scale(1.2)"/>
+  <use href="#cabin" transform="translate(285 30) scale(.76)"/>
+  <use href="#tree" transform="translate(324 9) scale(.98)" color="#3b6b86"/>
+  <use href="#tree" transform="translate(363 26) scale(.68)" color="#59879e"/>
+  <use href="#cabin" transform="translate(402 25) scale(.89)"/>
+  <use href="#tree" transform="translate(455 8) scale(1.02)" color="#3a6683"/>
+  <use href="#tree" transform="translate(500 25) scale(.71)" color="#4e7f9b"/>
+  <use href="#tree" transform="translate(530 34) scale(.52)" color="#527e94"/>
+  <path d="M0 60c33 0 56-7 89-4 27 2 39 7 64 6 36-1 48-4 78-2 36 2 55 2 85 1 37-2 59-7 88-6 29 2 52 8 79 8 30 0 51-4 77-3v8H0Z" fill="#edf5fc"/>
+  <path d="M0 61c33 0 56-7 89-4 27 2 39 7 64 6 36-1 48-4 78-2 36 2 55 2 85 1 37-2 59-7 88-6 29 2 52 8 79 8 30 0 51-4 77-3" stroke="#bdd5e7" fill="none" opacity=".7"/>
+</svg>

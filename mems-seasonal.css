@@ -175,3 +175,45 @@
 @media print {
   .mems-seasonal-art, .mems-seasonal-preview-notice { display: none !important; }
 }
+
+.mems-winter-garland, .mems-winter-village { display: none; }
+
+@media screen {
+  body.mems-home > .header:is([data-seasonal-theme="christmas"], [data-seasonal-theme="new-year"]) {
+    padding-top: 38px !important;
+    padding-bottom: 54px !important;
+  }
+
+  body.mems-home > .header:is([data-seasonal-theme="christmas"], [data-seasonal-theme="new-year"]) :is(.mems-winter-garland, .mems-winter-village) {
+    display: block;
+    position: absolute;
+    z-index: 0;
+    inset-inline: 0;
+    pointer-events: none;
+    background-position: center;
+    background-repeat: repeat-x;
+  }
+
+  .mems-winter-garland {
+    top: 0;
+    height: 30px;
+    background-image: url("./mems-winter-garland.svg?v=1");
+    background-size: auto 100%;
+  }
+
+  .mems-winter-village {
+    bottom: 0;
+    height: 51px;
+    background-image: url("./mems-winter-village.svg?v=1");
+    background-size: auto 100%;
+  }
+
+  @media (max-width: 600px) {
+    body.mems-home > .header:is([data-seasonal-theme="christmas"], [data-seasonal-theme="new-year"]) {
+      padding-top: 32px !important;
+      padding-bottom: 41px !important;
+    }
+    .mems-winter-garland { height: 24px; }
+    .mems-winter-village { height: 38px; }
+  }
+}
