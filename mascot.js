@@ -95,6 +95,37 @@
     close.hidden = false; call.setAttribute('aria-expanded', 'true');
     clearTimeout(speechTimer); speechTimer = setTimeout(silence, 6000);
   }
+  function drawSantaHat(center, top) {
+    ctx.save();
+    ctx.translate(center, top);
+    ctx.fillStyle = '#d93249';
+    ctx.beginPath();
+    ctx.moveTo(-65, 31);
+    ctx.quadraticCurveTo(-47, 3, -18, 2);
+    ctx.quadraticCurveTo(23, -1, 47, 13);
+    ctx.quadraticCurveTo(56, 17, 64, 26);
+    ctx.lineTo(35, 20);
+    ctx.lineTo(57, 32);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#a91f38';
+    ctx.beginPath();
+    ctx.moveTo(-65, 31);
+    ctx.quadraticCurveTo(-35, 21, -16, 17);
+    ctx.quadraticCurveTo(-10, 23, -6, 32);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = '#fffaf0';
+    ctx.beginPath();
+    ctx.roundRect(-69, 29, 132, 15, 7);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(65, 26, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
   function draw(now, walking = false, facingLeft = false) {
     ctx.clearRect(0, 0, 300, 320);
     const image = poses.walk;
@@ -105,17 +136,23 @@
       facingLeft = state === 'turn' ? phase > .5 : phase < .5;
     }
     if (facingLeft) { ctx.translate(300, 0); ctx.scale(-1, 1); }
+    const winterHat = document.body.classList?.contains('mems-home') &&
+      ['christmas', 'new-year'].includes(header.dataset.seasonalTheme);
     if (walking && image) {
       // Frames advance with travel distance, so the feet do not keep cycling at a stop.
       const frame = Math.floor(distance / 5) % 8;
       const w = image.width / 4, h = image.height / 2;
       ctx.drawImage(image, frame % 4 * w, Math.floor(frame / 4) * h, w, h, 30, 0, 240, 320);
+      if (winterHat) drawSantaHat([172, 171, 170, 171, 171, 169, 175, 174][frame], 0);
     } else {
       const blink = now % 4100 < 140;
       const pose = state === 'greet' && now - started < 1100 ? poses.wave : blink ? poses.blink : poses.idle;
       const img = pose || poses.idle;
       const breath = reduce.matches ? 0 : Math.sin(now / 850) * 1.4;
-      if (img) ctx.drawImage(img, 0, breath, 300, 320);
+      if (img) {
+        ctx.drawImage(img, 0, breath, 300, 320);
+        if (winterHat) drawSantaHat(157, 1 + breath);
+      }
     }
     ctx.restore();
     canvas.style.transform = `translateX(${x}px)`;
@@ -212,6 +249,12 @@
   });
   observer.observe(rail);
   // Programmatic dialogs can appear without a click. Observe visibility changes only.
+  if (document.body.classList?.contains('mems-home')) {
+    const seasonalCostume = new MutationObserver(() => {
+      if (state === 'rest' && poses.idle) draw(performance.now());
+    });
+    seasonalCostume.observe(header, { attributes: true, attributeFilter: ['data-seasonal-theme'] });
+  }
   const modals = new MutationObserver(() => { if (blocked()) retreat(); else scheduleWelcome(); });
   // Observe dialog containers, not the companion's own animation styles.
   document.querySelectorAll('dialog, [role="dialog"], [aria-modal="true"], #loginOverlay, #helpModal, #editModal, #cancelModal, #successScreen, .qr-scan-prompt').forEach(el =>

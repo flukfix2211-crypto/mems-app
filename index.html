@@ -264,8 +264,8 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 
   <link rel="stylesheet" href="mems-auth-theme.css?v=20261126-login-colors-1">
 <link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
-  <link rel="stylesheet" href="mems-seasonal.css?v=3">
-  <script src="mems-seasonal.js?v=4" defer></script>
+  <link rel="stylesheet" href="mems-seasonal.css?v=5">
+  <script src="mems-seasonal.js?v=6" defer></script>
 </head>
 <body class="mems-home">
 
@@ -299,6 +299,8 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <canvas id="bgCanvas"></canvas>
 <div class="mems-seasonal-snow" aria-hidden="true" hidden></div>
 <header class="header">
+  <span class="mems-winter-garland" aria-hidden="true"></span>
+  <span class="mems-winter-village" aria-hidden="true"></span>
   <div class="header-top" style="flex-wrap:wrap;gap:8px">
     <div style="display:flex;align-items:center;gap:8px;min-width:0">
       <button id="menuBtn" class="icon-btn" aria-haspopup="true" aria-expanded="false" onclick="toggleNavMenu(event)" title="เมนู"><svg class="mems-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
@@ -321,7 +323,10 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     <div class="mems-logo">MEMs</div>
     <div class="mems-sub">Medical Equipment Management Systems</div>
     <div class="mems-th">ระบบจัดการเครื่องมือแพทย์</div>
-    <span class="mems-seasonal-greeting" hidden><span data-seasonal-icon aria-hidden="true"></span><span data-seasonal-label></span><span data-seasonal-santa aria-hidden="true" hidden>🎅</span><button type="button" data-seasonal-toggle hidden>หยุดหิมะ</button></span>
+    <span class="mems-seasonal-greeting" hidden><span data-seasonal-icon aria-hidden="true"></span><span data-seasonal-label></span><button type="button" data-seasonal-toggle hidden>หยุดหิมะ</button></span>
+    <span class="mems-seasonal-art" aria-hidden="true" hidden>
+      <span data-seasonal-art-primary></span><span data-seasonal-art-secondary></span><span data-seasonal-art-extra hidden></span>
+    </span>
     <span class="mems-seasonal-preview-notice" data-seasonal-preview-notice hidden>โหมดดูตัวอย่าง · <a href="index.html">กลับหน้าหลักปกติ</a></span>
   </div>
 </header>
@@ -557,7 +562,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
   </div>
 </div>
 <script src="site-footer.js?v=1.1"></script>
-<script src="mascot.js?v=20261117-office-1"></script>
+<script src="mascot.js?v=20261208-santa-1"></script>
 <script src="mems-controls.js?v=20261117-office-1"></script>
 </body>
 </html>
