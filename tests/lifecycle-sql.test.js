@@ -6,7 +6,7 @@ const path = require("node:path");
 const root = path.join(__dirname, "..");
 const user = "10000000-0000-4000-8000-000000000001";
 let seq = 0;
-async function setup() {
+async function setup(returnChecks = false) {
   let db;
   if (process.env.MEMS_TEST_PG) {
     const { Client } = require("pg");
@@ -71,6 +71,7 @@ async function setup() {
   await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations/20261024050733_er_high_flow_cross_ward_return.sql'), 'utf8'));
   await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations/20261104000000_prepare_unreturned_equipment.sql'), 'utf8'));
   await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations/20261104033354_picu_lower_pediatrics_cross_ward_return.sql'), 'utf8'));
+  if (returnChecks) await db.exec(fs.readFileSync(path.join(root, 'supabase/migrations/20261117140000_return_receipt_confirmation.sql'), 'utf8'));
   await db.exec(
     `set role authenticated;select set_config('request.jwt.claim.sub','${user}',false);`,
   );
@@ -496,4 +497,144 @@ test('PICU and lower pediatrics share returns both directions for all types, kee
     await db.exec("insert into borrow_records(record_date,record_time,action,equipment_name,equipment_number,ward,staff_name,note) values(current_date,current_time,'ย้ายวอร์ด','C2','1','ICU','Test','ย้ายจาก PICU')");
     await assert.rejects(batch(db,'return',[item('C2')],'เด็กล่าง'),/ตึกอื่น/);
   } finally { await db.close(); }
+});
+
+test("physical returns wait for signed receipt, enforce permissions and cannot prepare via direct API", async () => {
+  const db = await setup(true);
+  try {
+    await db.exec("insert into assets(type,no)values('C2',1),('C2',2),('High Flow',1)");
+    await batch(db, 'deliver', [item('C2'), item('High Flow')]);
+    const returned = await batch(db, 'return', [item('C2')]);
+    const rid = returned.result[0].id;
+    assert.equal((await db.query("select is_return_pending,is_borrowed from equipment_status where equipment_name='C2'")).rows[0].is_return_pending,true);
+    await assert.rejects(batch(db,'prepare',[item('C2')]), /รอตรวจ/);
+    await assert.rejects(batch(db,'deliver',[item('C2')]), /รอตรวจ/);
+    await assert.rejects(db.exec("insert into prepare_records(record_date,record_time,equipment_type,equipment_number,ward,prepared_by)values(current_date,current_time,'C2','1','ER','Test')"), /รอตรวจ/);
+    await assert.rejects(db.query("select mems_confirm_equipment_return($1,'   ')",[rid]), /ลงชื่อ/);
+    await assert.rejects(db.query("update equipment_return_checks set confirmed_at=now() where return_id=$1",[rid]), /permission denied/);
+    // Ward users may return, but cannot sign their own physical receipt.
+    await db.exec("reset role; update user_profiles set role='user',permissions=array['borrow']::text[];set role authenticated");
+    await assert.rejects(db.query("select mems_confirm_equipment_return($1,'Ward')",[rid]), /ไม่มีสิทธิ์/);
+    assert.equal((await db.query("update equipment_return_checks set confirmed_by='Ward' where return_id=$1 returning *",[rid])).rows.length,0);
+    await db.exec("reset role;update user_profiles set permissions=array['prepare']::text[];set role authenticated");
+    await db.query("select mems_confirm_equipment_return($1,'  Receiver  ')",[rid]);
+    const signed=(await db.query("select * from equipment_return_checks where return_id=$1",[rid])).rows[0];
+    assert.equal(signed.confirmed_by,'Receiver');assert.equal(signed.confirmed_user_id,user);assert.ok(signed.confirmed_at);
+    await assert.rejects(db.query("select mems_confirm_equipment_return($1,'Other')",[rid]), /ยืนยันรับคืนแล้ว/);
+    await assert.rejects(db.query("update equipment_return_checks set confirmed_by='Other' where return_id=$1",[rid]), /ยืนยันรับคืนแล้ว/);
+    assert.equal((await db.query("select is_return_pending from equipment_status where equipment_name='C2'")).rows[0].is_return_pending,false);
+    await batch(db,'prepare',[item('C2')]);
+    // Other equipment type with same number retains its loan.
+    assert.equal((await db.query("select is_borrowed from equipment_status where equipment_name='High Flow'")).rows[0].is_borrowed,true);
+    await db.exec("reset role;update user_profiles set role='admin';set role authenticated");
+    await batch(db,'borrow',[item('C2')]);
+    await batch(db,'return',[item('C2')]);
+    assert.equal((await db.query("select count(*)::int n from equipment_return_checks where confirmed_at is null")).rows[0].n,1);
+    await assert.rejects(batch(db,'prepare',[item('C2'),item('C2',2)]), /รอตรวจ/);
+    assert.equal((await db.query("select count(*)::int n from prepare_records where equipment_number='2'")).rows[0].n,0);
+  } finally {await db.close();}
+});
+test("physical return confirmation preserves legacy returns and signs staff's missing-return preparation atomically", async()=>{
+  const db=await setup();
+  try {
+    await db.exec("insert into assets(type,no)values('C2',1)");
+    await batch(db,'deliver',[item('C2')]);await batch(db,'return',[item('C2')]);
+    await db.exec("reset role");
+    await db.exec(fs.readFileSync(path.join(root,'supabase/migrations/20261117140000_return_receipt_confirmation.sql'),'utf8'));
+    await db.exec("set role authenticated");
+    assert.equal((await db.query("select is_return_pending from equipment_status")).rows[0].is_return_pending,false);
+    await batch(db,'deliver',[item('C2')]);
+    const holder=(await db.query("select * from equipment_status")).rows[0];
+    const payload={mode:'prepare',items:[item('C2')],ward:'ICU',name:'Staff',unreturned:[{...item('C2'),ward:holder.ward,lastUpdate:holder.recorded_at}]};
+    const id='40000000-0000-4000-8000-000000000001';
+    await db.query("select mems_equipment_batch($1,$2::jsonb)",[id,JSON.stringify(payload)]);
+    await db.query("select mems_equipment_batch($1,$2::jsonb)",[id,JSON.stringify(payload)]);
+    const checks=(await db.query("select * from equipment_return_checks")).rows;
+    assert.equal(checks.length,1);assert.equal(checks[0].confirmed_by,'Staff');assert.ok(checks[0].confirmed_at);
+  } finally {await db.close();}
+});
+
+test('return receipt switch pauses pending checks and queues only returns made while enabled', async()=>{
+ const db=await setup(true);
+ try {
+  await db.exec("reset role;create table public.app_settings(id text primary key,bool_value boolean not null);grant select on app_settings to authenticated;");
+  await db.exec(fs.readFileSync(path.join(root,'supabase/migrations/20261117150000_return_receipt_setting.sql'),'utf8'));
+  await db.exec(fs.readFileSync(path.join(root,'supabase/migrations/20261117160000_return_receipt_disabled_preparation.sql'),'utf8'));
+  await db.exec('set role authenticated');
+  await db.exec("insert into assets(type,no)values('C2',1)");
+  await batch(db,'deliver',[item('C2')]);await batch(db,'return',[item('C2')]);
+  await assert.rejects(batch(db,'prepare',[item('C2')]),/รอตรวจ/);
+  await db.exec("reset role;update app_settings set bool_value=false;set role authenticated");
+  assert.equal((await db.query('select is_return_pending from equipment_status')).rows[0].is_return_pending,false);
+  await batch(db,'deliver',[item('C2')]);await batch(db,'return',[item('C2')]);
+  assert.equal((await db.query('select count(*)::int n from equipment_return_checks')).rows[0].n,1);
+  await batch(db,'deliver',[item('C2')]);
+  const holder=(await db.query('select * from equipment_status')).rows[0];
+  await db.query('select mems_equipment_batch($1,$2::jsonb)',[crypto.randomUUID(),JSON.stringify({mode:'prepare',items:[item('C2')],ward:'ICU',name:'Staff',unreturned:[{...item('C2'),ward:holder.ward,lastUpdate:holder.recorded_at}]})]);
+  await db.exec("update prepare_records set status='ยกเลิก: test' where status='เตรียม'");
+
+  await db.exec("reset role;update app_settings set bool_value=true;set role authenticated");
+  await assert.rejects(batch(db,'prepare',[item('C2')]),/รอตรวจ/);
+ }finally{await db.close();}
+});
+
+test("Siri preparation requires a linked account, readback and confirmation before saving", async () => {
+  const db = await setup(true);
+  try {
+    await db.exec("reset role; alter table public.user_profiles add column username text, add column display_name text");
+    await db.exec(`update public.user_profiles set display_name='Siri Tester' where id='${user}'`);
+    await db.exec("insert into public.assets(type,no) values ('High Flow',12),('High Flow',13),('High Flow',14)");
+    await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261123034102_siri_voice_prepare.sql"), "utf8"));
+    await db.exec(fs.readFileSync(path.join(root, "supabase/migrations/20261123120000_siri_spoken_variants.sql"), "utf8"));
+    const link = async action => (await db.query("select public.mems_siri_prepare_link($1) value", [action])).rows[0].value;
+    const request = async (code, action, phrase = null, id = null) => (await db.query(
+      "select public.mems_siri_prepare($1,$2,$3,$4) value", [code, action, phrase, id],
+    )).rows[0].value;
+    const records = async () => (await db.query("select * from public.prepare_records order by id")).rows;
+    await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub','${user}',false)`);
+    const { code } = await link("create");
+    await db.exec("set role anon; select set_config('request.jwt.claim.sub','',false)");
+    await assert.rejects(() => link("create"), /permission denied/);
+    await assert.rejects(() => db.query("select code_hash from private.mems_siri_prepare_links"), /permission denied/);
+    assert.equal((await request("a".repeat(64), "preview", "High Flow เบอร์ 12 ให้ ER")).status, "error");
+    const semi = await request(code, " preview ", "ช่วยเตรียมเครื่อง ไฮโฟลว์ ๑๒ ให้เซมิ ไอซี ยู ครับ");
+    assert.equal(semi.status, "preview");
+    assert.match(semi.message, /High Flow เบอร์ 12 ให้ Semi ICU/);
+    assert.equal((await request(code, "confirm", "ไม่ยืนยันครับ", semi.draft_id)).status, "error");
+    assert.equal((await request(code, "confirm", "ยกเลิก ค่ะ", semi.draft_id)).status, "cancelled");
+    const preview = await request(code, "preview", "เตรียมเครื่องมือ High Flow ให้กับหน่วยงาน ER เบอร์ 12");
+    assert.equal(preview.status, "preview");
+    assert.match(preview.message, /High Flow เบอร์ 12 ให้ ER/);
+    assert.equal((await records()).length, 0);
+    assert.equal((await request(code, "confirm", "ไม่ยืนยัน", preview.draft_id)).status, "error");
+    assert.equal((await request(code, "confirm", "ยกเลิก", preview.draft_id)).status, "cancelled");
+    assert.equal((await request(code, "confirm", "ยืนยัน", preview.draft_id)).status, "error");
+    assert.equal((await request(code, "preview", "High Flow เบอร์ 1 2 ให้ ER")).status, "error");
+    const again = await request(code, "preview", "เตรียมเครื่องมือให้หน่วยงาน ER เครื่อง High Flow เบอร์ ๑๒");
+    assert.equal(again.status, "preview");
+    const saved = await request(code, "confirm", "ยืนยันครับ.", again.draft_id);
+    assert.equal(saved.status, "saved");
+    assert.match(saved.message, /High Flow เบอร์ 12 ให้ ER แล้ว/);
+    assert.deepEqual(await request(code, "confirm", "ยืนยัน", again.draft_id), saved);
+    assert.equal((await records()).length, 1);
+    assert.equal((await records())[0].actor_user_id, user);
+    assert.equal((await records())[0].prepared_by, "Siri Tester เจ้าหน้าที่ศูนย์เครื่องมือแพทย์");
+    assert.equal((await db.query("select auth.uid() actor")).rows[0].actor, null);
+    assert.equal((await request(code, "preview", "ไฮโฟลว์ เบอร์สิบสอง ให้ห้องฉุกเฉิน")).status, "error");
+
+    const race = await request(code, "preview", "ไฮโฟลว์ เบอร์สิบสาม ให้ห้องฉุกเฉิน");
+    assert.equal(race.status, "preview");
+    await db.exec("reset role; update public.assets set status='ส่งซ่อม' where type='High Flow' and no=13; set role anon");
+    assert.equal((await request(code, "confirm", "ยืนยัน", race.draft_id)).status, "error");
+    assert.equal((await records()).length, 1);
+    await db.exec(`reset role; update public.user_profiles set role='staff',permissions=array['borrow'] where id='${user}'; set role anon`);
+    assert.equal((await request(code, "preview", "High Flow เบอร์ 14 ให้ ER")).status, "error");
+    await db.exec(`set role authenticated; select set_config('request.jwt.claim.sub','${user}',false)`);
+    await assert.rejects(() => link("create"), /ไม่มีสิทธิ์/);
+    assert.equal((await link("revoke")).status, "revoked");
+    await db.exec("set role anon; select set_config('request.jwt.claim.sub','',false)");
+    assert.equal((await request(code, "preview", "High Flow เบอร์ 14 ให้ ER")).status, "error");
+  } finally {
+    await db.close();
+  }
 });

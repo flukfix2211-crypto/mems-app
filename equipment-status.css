@@ -28,6 +28,10 @@
 #viewEquipStatus .eq-machine-action { display:flex; justify-content:space-between; margin-top:12px; padding-top:9px; border-top:1px solid #edf1f3; color:#0a6478; font-size:11px; }
 #viewEquipStatus #eqStatusTabs .eq2-tab { border-radius:10px; padding:11px 20px; border:1px solid #d3e2e7; background:#fff; color:#536d79; font-family:inherit; font-size:14px; font-weight:600; }
 #viewEquipStatus #eqStatusTabs .eq2-tab.active { background:#0a6478; border-color:#0a6478; color:#fff; }
+#viewEquipStatus #eqStatusTabs .eq2-tab { max-width:100%; min-height:44px; overflow-wrap:anywhere; }
+.eq-history-open:disabled { cursor:default; opacity:1; }
+#viewEquipStatus .eq-image { display:flex; align-items:center; justify-content:center; }
+#viewEquipStatus .eq-image>span { padding:4px; text-align:center; font-size:10px; color:#6a828c; }
 @media(min-width:1400px) { #viewEquipStatus .eq-status-layout { grid-template-columns:minmax(0,1fr) 300px; } }
 @media(max-width:600px) {
   #viewEquipStatus .eq-status-summary { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
@@ -51,3 +55,5 @@
 .eq-history-heading button{font:inherit;cursor:pointer;padding:8px 14px;border:1px solid var(--border);border-radius:8px;background:#f2f8fa}
 .eq-history-dialog .table-wrap{max-height:60vh;overflow:auto}
 .eq-history-dialog table{min-width:650px;width:100%}
+
+#viewEquipStatus .eq-returnPending { --eq-color: #986000; --eq-tint: #fff5dc; }

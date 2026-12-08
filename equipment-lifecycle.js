@@ -9,9 +9,21 @@ function memsConfirmUnreturnedEquipment(items) {
     title.id = "unreturnedConfirmTitle";
     title.textContent = "เครื่องยังมีสถานะยืมอยู่";
     const message = document.createElement("p");
-    message.textContent = items.map(i => i.equipment + " No." + i.number + " ถูกยืมอยู่ที่ " + i.ward).join("\n") +
+    const formatBorrowedAt = value => {
+      if (!value) return "ไม่ทราบเวลา";
+      const date = new Date(value);
+      if (Number.isNaN(date.getTime())) return "ไม่ทราบเวลา";
+      return new Intl.DateTimeFormat("th-TH", {
+        timeZone: "Asia/Bangkok", day: "numeric", month: "short", year: "numeric",
+        hour: "2-digit", minute: "2-digit", hourCycle: "h23"
+      }).format(date) + " น.";
+    };
+    message.textContent = items.map(i =>
+      i.equipment + " No." + i.number + " ถูกยืมอยู่ที่ " + (i.ward || "ไม่ระบุหน่วยงาน") +
+      " (ล่าสุด " + formatBorrowedAt(i.lastUpdate) + ")"
+    ).join("\n") +
       "\nเครื่องกลับมาที่ศูนย์แล้วโดยไม่ได้คีย์คืน ต้องการคืนเครื่องและเตรียมต่อเลยไหม?\nจะบันทึกเหตุผล: " +
-      items.map(i => "หน่วยงาน " + i.ward + " ไม่คีย์คืนเครื่อง").join("\n");
+      items.map(i => "หน่วยงาน " + (i.ward || "ไม่ระบุหน่วยงาน") + " ไม่คีย์คืนเครื่อง").join("\n");
     const actions = document.createElement("div");
     actions.className = "lifecycle-return-confirm-actions";
     const cancel = document.createElement("button");
@@ -131,6 +143,7 @@ function memsConfirmUnreturnedEquipment(items) {
     return (
       a.no != null &&
       a.status === "ใช้งานได้" &&
+      !status.some(s => s.isReturnPending && key(s) === k) &&
       registry.filter((b) => memsMachineKey(b.type, b.no) === k).length === 1 &&
       (isPrepare || !status.some(
         (s) => s.isBorrowed && memsMachineKey(s.equipment, s.number) === k,
@@ -211,19 +224,23 @@ function memsConfirmUnreturnedEquipment(items) {
     card.style.display = selectedEquip ? "block" : "none";
     card.classList.toggle("show", !!selectedEquip);
     card.setAttribute("aria-hidden", String(!selectedEquip));
-    $("readyEquipmentContext").textContent =
-      (selectedEquip || "") + " · 15 อันดับแรก เรียงจากวันคืนเก่าสุดก่อน";
+    $("readyEquipmentContext").textContent = (selectedEquip || "") +
+      " · เครื่องพร้อมใช้ทั้งหมด เรียงจากวันคืนเก่าสุดก่อน";
     const items = registry.filter((a) =>
       memsTypeKey(a.type) === memsTypeKey(selectedEquip) && usable(a)
-    ).map((a) => {
+    ).flatMap((a) => {
       const item = { equipment: a.type, number: normalizeMachineNo(a.no) };
       const record = status.find((s) => key(s) === key(item));
-      const time = record && !record.isBorrowed ? Date.parse(record.lastUpdate) : NaN;
-      return { ...item, time: Number.isFinite(time) ? time : Infinity };
+      if (record?.isBorrowed) return [];
+      const time = record ? Date.parse(record.lastUpdate) : NaN;
+      // A registry entry alone does not establish that the machine is back at the center.
+      if (!String(record?.lastAction || "").includes("คืน") || !Number.isFinite(time))
+        return [];
+      return [{ ...item, time: Number.isFinite(time) ? time : Infinity }];
     }).sort((a, b) => {
       if (a.time !== b.time) return a.time < b.time ? -1 : 1;
       return a.number.localeCompare(b.number, "th", { numeric: true });
-    }).slice(0, 15);
+    });
     $("readyEquipmentCount").textContent = items.length + " ลำดับ";
     const list = $("readyEquipmentList");
     list.replaceChildren();
@@ -440,10 +457,10 @@ function memsConfirmUnreturnedEquipment(items) {
     if (!retry || retry.signature !== signature)
       retry = { signature, id: crypto.randomUUID() };
     try {
-      await saveEquipmentBatch(mode, items, ward, name, {
+      await memsWithSaveFeedback(() => saveEquipmentBatch(mode, items, ward, name, {
         ...options,
         requestId: retry.id,
-      });
+      }));
       retry = null;
       selected.clear();
       if (isPrepare) {
@@ -530,6 +547,9 @@ function memsConfirmUnreturnedEquipment(items) {
         }
         if (!items.length || !ward || !name) throw new Error("กรุณาเลือกเครื่อง หน่วยงาน และผู้เตรียมให้ครบ");
         const current = await fetchEquipmentStatus();
+        if (items.some(item => current.some(s => s.isReturnPending && key(s) === key(item)))) {
+          throw new Error("เครื่องรอตรวจและยืนยันการคืน กรุณาตรวจรับก่อนเตรียม");
+        }
         const unreturned = items.flatMap(item => {
           const holder = current.find(s => s.isBorrowed && key(s) === key(item));
           return holder ? [{ equipment: item.equipment, number: item.number, ward: holder.ward, lastUpdate: holder.lastUpdate }] : [];
@@ -674,14 +694,20 @@ function memsConfirmUnreturnedEquipment(items) {
       }
     };
   }
-  document.addEventListener("DOMContentLoaded", async () => {
+  window.memsInitEquipmentLifecycle = async function () {
     try {
       await refresh();
       renderTypes();
-      if (isPrepare) renderNumbers();
+      if (isPrepare) {
+        renderNumbers();
+        memsLoadReturnChecks();
+        document.addEventListener("mems-equipment-status-changed", async () => {
+          try { await refresh(); renderNumbers(); } catch (e) { error(e); }
+        });
+      }
       else renderWard();
     } catch (e) {
       error(e);
     }
-  });
+  };
 })();

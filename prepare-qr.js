@@ -7,19 +7,6 @@ let memsPrepareQrBatchItems = [];
 let memsPrepareQrLastValue = '';
 let memsPrepareQrLastReadAt = 0;
 
-function memsPrepareAssetIdFromScan(raw) {
-  const value = String(raw || '').trim();
-  if (!value) return '';
-  const prefixed = value.match(/^MEMS(?:-QR)?:\s*(\d+)$/i);
-  if (prefixed) return prefixed[1];
-  try {
-    const parsed = new URL(value, window.location.href);
-    const id = parsed.searchParams.get('asset') || parsed.searchParams.get('a');
-    if (id && /^\d+$/.test(id)) return id;
-  } catch (err) { /* ตรวจรูปแบบตัวเลขด้านล่าง */ }
-  return /^\d+$/.test(value) ? value : '';
-}
-
 function memsSetPrepareQrStatus(message, isError) {
   const status = document.getElementById('prepareQrCameraStatus');
   if (!status) return;
@@ -94,6 +81,7 @@ async function openPrepareQrCamera() {
   }
   const modal = document.getElementById('prepareQrCameraModal');
   const video = document.getElementById('prepareQrVideo');
+  if (modal.classList.contains('show')) return;
   memsPrepareQrDraftItems = memsPrepareQrBatchItems.slice();
   memsPrepareQrLastValue = '';
   memsPrepareQrLastReadAt = 0;
@@ -110,22 +98,43 @@ async function openPrepareQrCamera() {
     return;
   }
 
+  let scanner;
   try {
-    if (!(await QrScanner.hasCamera())) throw new Error('ไม่พบกล้องในอุปกรณ์นี้');
-    if (memsPrepareQrScanner) memsPrepareQrScanner.destroy();
-    memsPrepareQrScanner = new QrScanner(video, result => {
-      const value = result && typeof result === 'object' ? result.data : result;
-      memsHandlePrepareQrResult(value);
+    let decoderFailed = false;
+    scanner = new QrScanner(video, result => {
+      if (memsPrepareQrScanner !== scanner) return;
+      decoderFailed = false;
+      memsHandlePrepareQrResult(result.data, scanner);
     }, {
       preferredCamera: 'environment',
-      maxScansPerSecond: 10,
+      maxScansPerSecond: 8,
+      calculateScanRegion: ({ videoWidth, videoHeight }) => {
+        const size = Math.round(Math.min(videoWidth, videoHeight) * 2 / 3);
+        const decodeSize = Math.min(size, 800);
+        return {
+          x: Math.round((videoWidth - size) / 2),
+          y: Math.round((videoHeight - size) / 2),
+          width: size,
+          height: size,
+          downScaledWidth: decodeSize,
+          downScaledHeight: decodeSize
+        };
+      },
+      onDecodeError: error => {
+        if (memsPrepareQrScanner !== scanner || decoderFailed || error === QrScanner.NO_QR_CODE_FOUND) return;
+        decoderFailed = true;
+        console.error('อ่าน QR จากกล้องไม่สำเร็จ', error);
+        memsSetPrepareQrStatus('ตัวอ่าน QR มีปัญหา กรุณาปิดแล้วเปิดกล้องใหม่ หรือเลือกเครื่องจากรายการ', true);
+      },
       highlightScanRegion: true,
       highlightCodeOutline: true,
       returnDetailedScanResult: true
     });
-    await memsPrepareQrScanner.start();
-    memsSetPrepareQrStatus('เล็งกรอบไปที่ QR บนตัวเครื่อง', false);
+    memsPrepareQrScanner = scanner;
+    memsSetPrepareQrStatus('ให้ QR อยู่กลางกรอบและถือกล้องนิ่งจนภาพชัด', false);
+    await scanner.start();
   } catch (err) {
+    if (scanner && memsPrepareQrScanner !== scanner) return;
     console.error(err);
     memsSetPrepareQrStatus('เปิดกล้องไม่สำเร็จ: ' + (err.message || err), true);
   }
@@ -155,13 +164,13 @@ function memsConfirmPrepareQrBatch() {
   toast('✅ เลือกจากกล้องแล้ว ' + memsPrepareQrBatchItems.length + ' เครื่อง');
 }
 
-async function memsHandlePrepareQrResult(raw) {
+async function memsHandlePrepareQrResult(raw, scanner) {
   if (memsPrepareQrHandling) return;
   const now = Date.now();
   if (raw === memsPrepareQrLastValue && now - memsPrepareQrLastReadAt < 1500) return;
   memsPrepareQrLastValue = raw;
   memsPrepareQrLastReadAt = now;
-  const assetId = memsPrepareAssetIdFromScan(raw);
+  const assetId = memsReadAssetQr(raw);
   if (!assetId) {
     memsSetPrepareQrStatus('QR นี้ไม่ใช่ป้ายเครื่องจากระบบ MEMs กรุณาลองใหม่', true);
     return;
@@ -170,25 +179,18 @@ async function memsHandlePrepareQrResult(raw) {
   memsPrepareQrHandling = true;
   memsSetPrepareQrStatus('กำลังตรวจสอบข้อมูลเครื่อง…', false);
   try {
-    const { data, error } = await supabase
-      .from('assets')
-      .select('id,no,type,status')
-      .eq('id', assetId)
-      .limit(1);
-    if (error) throw error;
-    if (!data || !data.length) throw new Error('ไม่พบเครื่องนี้ในทะเบียนครุภัณฑ์');
-
-    const asset = data[0];
+    const asset = await memsResolveAssetQr(assetId);
     const requestedEquip = String(asset.type || '').trim();
     const equipButton = Array.from(document.querySelectorAll('.equip-chip'))
       .find(button => memsTypeKey(button.textContent) === memsTypeKey(requestedEquip));
     if (!equipButton) throw new Error('ไม่พบประเภทเครื่อง “' + requestedEquip + '” ในหน้าเตรียมเครื่อง');
 
     const no = normalizeMachineNo(asset.no);
-    if (!no) throw new Error('กรุณาเพิ่มหมายเลขในทะเบียนก่อน');
     if (asset.status !== 'ใช้งานได้') throw new Error('เครื่องไม่พร้อมใช้');
     const [prepared,statuses] = await Promise.all([fetchPreparedList(),fetchEquipmentStatus()]);
+    if (memsPrepareQrScanner !== scanner) return;
     const machineKey = memsMachineKey(requestedEquip,no);
+    if(statuses.some(s=>s.isReturnPending && memsMachineKey(s.equipment,s.number)===machineKey)) throw new Error('เครื่องรอตรวจและยืนยันการคืน กรุณาตรวจรับก่อนเตรียม');
     if(prepared.some(p=>memsMachineKey(p.equipment,p.number)===machineKey)) throw new Error('เครื่องถูกเตรียมหรือถูกยืมอยู่');
     const duplicate = memsPrepareQrDraftItems.some(item => item.equipment === requestedEquip && item.number === no);
     if (!duplicate) {
@@ -203,10 +205,11 @@ async function memsHandlePrepareQrResult(raw) {
     memsPrepareQrHandling = false;
     memsRenderPrepareQrDraft();
   } catch (err) {
+    if (memsPrepareQrScanner !== scanner) return;
     console.error(err);
     memsSetPrepareQrStatus('สแกนไม่สำเร็จ: ' + (err.message || err), true);
     memsPrepareQrHandling = false;
   }
 }
 
-window.addEventListener('pagehide', closePrepareQrCamera);
+window.addEventListener('pagehide', () => closePrepareQrCamera());

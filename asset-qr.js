@@ -48,19 +48,24 @@ function selectAllVisibleQrAssets() {
 }
 
 function clearQrAssetSelection() {
+  const toolbar = document.getElementById('qrToolbar');
+  const returnFocus = toolbar?.contains(document.activeElement);
   selectedQrAssetIds.clear();
   document.querySelectorAll('.qr-row-check, #qrCheckAll').forEach(input => {
     input.checked = false;
     input.indeterminate = false;
   });
   updateQrSelectionBar();
+  if (returnFocus) document.getElementById('qrCheckAll')?.focus();
 }
 
 function updateQrSelectionBar() {
   const count = getSelectedQrAssets().length;
+  const toolbar = document.getElementById('qrToolbar');
   const countEl = document.getElementById('qrSelectedCount');
   const pdfBtn = document.getElementById('qrPdfBtn');
   const headerCheck = document.getElementById('qrCheckAll');
+  if (toolbar) toolbar.hidden = count === 0;
   if (countEl) countEl.textContent = 'เลือกแล้ว ' + count + ' เครื่อง';
   if (pdfBtn) {
     pdfBtn.disabled = count === 0;
@@ -79,7 +84,8 @@ function buildAssetReturnUrl(asset) {
   url.search = '';
   url.hash = '';
   url.searchParams.set('mode', 'return');
-  url.searchParams.set('asset', String(asset._rowIndex));
+  url.searchParams.set('type', memsTypeKey(asset['ประเภท']));
+  url.searchParams.set('no', normalizeMachineNo(asset['No.']));
   return url.toString();
 }
 
@@ -167,6 +173,10 @@ async function createAssetQrPdf() {
   const assets = getSelectedQrAssets();
   if (!assets.length) {
     showToast('กรุณาเลือกเครื่องอย่างน้อย 1 รายการ');
+    return;
+  }
+  if (assets.some(asset => !memsTypeKey(asset['ประเภท']) || !normalizeMachineNo(asset['No.']))) {
+    showToast('กรุณาระบุประเภทและ No. เครื่องก่อนพิมพ์ QR');
     return;
   }
   if (typeof qrcode !== 'function' || !window.jspdf || typeof newThaiPdf !== 'function') {

@@ -156,9 +156,11 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 }
 </style>
   <link rel="stylesheet" href="mems-ui.css?v=20261104-centered-popups-1">
-  <link rel="stylesheet" href="site-footer.css?v=20261016-footer-1">
-  <link rel="stylesheet" href="mems-auth-theme.css?v=20260923-app-2">
+  <link rel="stylesheet" href="site-footer.css?v=20261117-bars-1">
+  <link rel="stylesheet" href="mems-auth-theme.css?v=20261117-office-1">
   <link rel="stylesheet" href="operations-office.css?v=20260923-ops-2">
+<link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
+<link rel="stylesheet" href="asset-registry.css?v=20261204-wide-columns-1">
 </head>
 <body class="mems-operation mems-assets">
 
@@ -194,111 +196,115 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     <span class="hosp-badge">โรงพยาบาลพหลพลพยุหเสนา จ.กาญจนบุรี</span>
     <div style="display:flex;align-items:center;gap:8px">
       <span id="memsUserBadge" style="font-size:11px;color:#fff"></span>
-      <a href="index.html" style="font-size:11px;font-weight:700;background:rgba(255,255,255,.18);color:#fff;padding:4px 10px;border-radius:20px;text-decoration:none;border:1px solid rgba(255,255,255,.3)">🏠 หน้าหลัก</a>
+      <a href="index.html">หน้าหลัก</a>
     </div>
   </div>
   <a href="index.html" style="text-decoration:none"><h1>MEMs</h1></a>
   <div class="sub">Medical Equipment Management Systems</div>
-  <div class="page-title"><span style="font-size:20px">📋</span> ทะเบียนครุภัณฑ์ศูนย์เครื่องมือแพทย์</div>
 </header>
 
-<div class="content">
-  <!-- TYPE CHIPS -->
-  <div class="type-chips">
-    <button class="type-chip active" onclick="setTypeFilter('')">ทั้งหมด</button>
-    <button class="type-chip" onclick="setTypeFilter('C2')">C2</button>
-    <button class="type-chip" onclick="setTypeFilter('High Flow')">High Flow</button>
-    <button class="type-chip" onclick="setTypeFilter('Brid เขียว')">Brid เขียว</button>
-    <button class="type-chip" onclick="setTypeFilter('Monnal t60')">Monnal t60</button>
-    <button class="type-chip" onclick="setTypeFilter('T1')">T1</button>
-    <button class="type-chip" onclick="setTypeFilter('Patient Monitor')">Patient Monitor</button>
-    <button class="type-chip" onclick="setTypeFilter('NIBP')">NIBP</button>
-    <button class="type-chip" onclick="setTypeFilter('Infusion Pump')">Infusion Pump</button>
-    <button class="type-chip" onclick="setTypeFilter('Syringe Pump')">Syringe Pump</button>
-    <button class="type-chip" onclick="setTypeFilter('Defibrillator')">Defibrillator</button>
-    <button class="type-chip" onclick="setTypeFilter('อื่นๆ')">อื่นๆ</button>
-  </div>
+<div class="content registry-workspace">
+  <aside class="registry-sidebar" aria-labelledby="registryTypesTitle">
+    <h2 id="registryTypesTitle">ประเภทเครื่อง</h2>
+    <div class="type-chips">
+      <button class="type-chip active" aria-pressed="true" data-type="" onclick="setTypeFilter(this.dataset.type)"><span>ทั้งหมด</span><span class="type-count"></span></button>
+      <button class="type-chip" aria-pressed="false" data-type="C2" onclick="setTypeFilter(this.dataset.type)"><span>C2</span><span class="type-count"></span></button>
+      <button class="type-chip" aria-pressed="false" data-type="High Flow" onclick="setTypeFilter(this.dataset.type)"><span>High Flow</span><span class="type-count"></span></button>
+      <button class="type-chip" aria-pressed="false" data-type="Brid เขียว" onclick="setTypeFilter(this.dataset.type)"><span>Brid เขียว</span><span class="type-count"></span></button>
+      <button class="type-chip" aria-pressed="false" data-type="Monnal t60" onclick="setTypeFilter(this.dataset.type)"><span>Monnal t60</span><span class="type-count"></span></button>
+      <button class="type-chip" aria-pressed="false" data-type="T1" onclick="setTypeFilter(this.dataset.type)"><span>T1</span><span class="type-count"></span></button>
+      <button class="type-chip" aria-pressed="false" data-type="Patient Monitor" onclick="setTypeFilter(this.dataset.type)"><span>Patient Monitor</span><span class="type-count"></span></button>
+      <button class="type-chip" aria-pressed="false" data-type="NIBP" onclick="setTypeFilter(this.dataset.type)"><span>NIBP</span><span class="type-count"></span></button>
+      <button class="type-chip" aria-pressed="false" data-type="Infusion Pump" onclick="setTypeFilter(this.dataset.type)"><span>Infusion Pump</span><span class="type-count"></span></button>
+      <button class="type-chip" aria-pressed="false" data-type="Syringe Pump" onclick="setTypeFilter(this.dataset.type)"><span>Syringe Pump</span><span class="type-count"></span></button>
+      <button class="type-chip" aria-pressed="false" data-type="Defibrillator" onclick="setTypeFilter(this.dataset.type)"><span>Defibrillator</span><span class="type-count"></span></button>
+      <button class="type-chip" aria-pressed="false" data-type="อื่นๆ" onclick="setTypeFilter(this.dataset.type)"><span>อื่นๆ</span><span class="type-count"></span></button>
+    </div>
+  </aside>
+  <div class="registry-board">
+    <section class="registry-heading" aria-labelledby="registryTitle">
+      <h2 class="registry-title" id="registryTitle">ทะเบียนเครื่องมือ</h2>
+      <!-- CONTROLS -->
+      <div class="ctrl-row">
+        <div class="search-wrap">
+          <input type="search" id="searchInput" aria-label="ค้นหาเครื่องมือ" placeholder="เช่น High Flow 15, ID 316544, S/N ABC-15" oninput="applyFilter()">
+        </div>
+        <select class="fsel" id="statusFilter" aria-label="กรองตามสถานะ" onchange="applyFilter()">
+          <option value="">ทุกสถานะ</option>
+          <option value="ใช้งานได้">ใช้งานได้</option>
+          <option value="ชำรุด">ชำรุด</option>
+          <option value="ส่งซ่อม">ส่งซ่อม</option>
+          <option value="จำหน่าย">จำหน่าย</option>
+          <option value="รอเลขครุภัณฑ์">รอเลขครุภัณฑ์</option>
+          <option value="เครื่องยังไม่พร้อมใช้งาน">เครื่องยังไม่พร้อมใช้งาน</option>
+        </select>
+        <button class="add-btn" onclick="openModal()">＋ เพิ่มเครื่องใหม่</button>
+      </div>
+    </section>
+    <!-- STATS -->
+    <button class="asset-stats-toggle" id="assetStatsToggle" type="button" aria-expanded="false" aria-controls="assetStats">ดูสรุปสถานะเครื่อง</button>
+    <div class="stats-row" id="assetStats">
+      <div class="stat-chip">
+        <div class="stat-num" id="statTotal">—</div>
+        <div class="stat-lbl" id="statScope">ทุกประเภท</div>
+      </div>
+      <div class="stat-chip">
+        <div class="stat-num green" id="statOk">—</div>
+        <div class="stat-lbl">ใช้งานได้</div>
+      </div>
+      <div class="stat-chip">
+        <div class="stat-num yellow" id="statBroken">—</div>
+        <div class="stat-lbl">ชำรุด/ซ่อม</div>
+      </div>
+      <div class="stat-chip">
+        <div class="stat-num red" id="statSold">—</div>
+        <div class="stat-lbl">จำหน่าย</div>
+      </div>
+      <div class="stat-chip">
+        <div class="stat-num orange" id="statWaiting">—</div>
+        <div class="stat-lbl">รอเลขครุภัณฑ์</div>
+      </div>
+      <div class="stat-chip">
+        <div class="stat-num purple" id="statNotReady">—</div>
+        <div class="stat-lbl">เครื่องยังไม่พร้อมใช้งาน</div>
+      </div>
+    </div>
 
-  <!-- STATS -->
-  <div class="stats-row">
-    <div class="stat-chip">
-      <div class="stat-num" id="statTotal">—</div>
-      <div class="stat-lbl">ทั้งหมด</div>
+    <div class="qr-toolbar" id="qrToolbar" aria-label="เครื่องมือพิมพ์ป้าย QR Code" hidden>
+      <div class="qr-toolbar-info">
+        <span id="qrSelectedCount">เลือกแล้ว 0 เครื่อง</span>
+        <span class="qr-toolbar-note">ป้าย 3×3 ซม. · A4 แผ่นละ 54 ป้าย · ใช้เครื่องสแกน 2D</span>
+      </div>
+      <button class="qr-tool-btn" type="button" onclick="selectAllVisibleQrAssets()">เลือกทั้งหมดที่แสดง</button>
+      <button class="qr-tool-btn" type="button" onclick="clearQrAssetSelection()">ล้าง</button>
+      <button class="qr-tool-btn primary" id="qrPdfBtn" type="button" onclick="createAssetQrPdf()" disabled>PDF / พิมพ์</button>
     </div>
-    <div class="stat-chip">
-      <div class="stat-num green" id="statOk">—</div>
-      <div class="stat-lbl">ใช้งานได้</div>
-    </div>
-    <div class="stat-chip">
-      <div class="stat-num yellow" id="statBroken">—</div>
-      <div class="stat-lbl">ชำรุด/ซ่อม</div>
-    </div>
-    <div class="stat-chip">
-      <div class="stat-num red" id="statSold">—</div>
-      <div class="stat-lbl">จำหน่าย</div>
-    </div>
-    <div class="stat-chip">
-      <div class="stat-num orange" id="statWaiting">—</div>
-      <div class="stat-lbl">รอเลขครุภัณฑ์</div>
-    </div>
-    <div class="stat-chip">
-      <div class="stat-num purple" id="statNotReady">—</div>
-      <div class="stat-lbl">เครื่องยังไม่พร้อมใช้งาน</div>
-    </div>
-  </div>
 
-  <!-- CONTROLS -->
-  <div class="ctrl-row">
-    <div class="search-wrap">
-      <input type="text" id="searchInput" placeholder="ค้นหา No., เลขครุภัณฑ์, S/N..." oninput="applyFilter()">
-      <span class="si">🔍</span>
+    <!-- TABLE -->
+    <div class="card registry-table">
+      <div class="tbl-wrap" id="assetScroll" tabindex="0" role="region" aria-label="รายการเครื่องมือ">
+        <table id="assetTable" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th class="asset-select-all" role="columnheader" style="text-align:center;width:38px"><label class="asset-check-target"><input id="qrCheckAll" class="qr-check" type="checkbox" aria-label="เลือกทั้งหมดที่แสดงเพื่อพิมพ์ป้าย QR" title="เลือกเครื่องเพื่อพิมพ์ป้าย QR" onchange="toggleAllVisibleQrAssets(this.checked)"><span class="asset-mobile-label">เลือกทั้งหมดเพื่อพิมพ์ QR</span></label></th>
+              <th style="text-align:center;width:46px">No.</th>
+              <th>เลขครุภัณฑ์</th>
+              <th>S/N</th>
+              <th>ID</th>
+              <th>ประเภท</th>
+              <th>สถานะ</th>
+              <th>หมายเหตุ</th>
+              <th style="text-align:center">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="assetBody" role="rowgroup">
+            <tr class="empty-row" role="row"><td colspan="9" role="cell"><div class="spinner"></div><br>กำลังโหลดข้อมูล...</td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
-    <select class="fsel" id="statusFilter" onchange="applyFilter()">
-      <option value="">ทุกสถานะ</option>
-      <option value="ใช้งานได้">ใช้งานได้</option>
-      <option value="ชำรุด">ชำรุด</option>
-      <option value="ส่งซ่อม">ส่งซ่อม</option>
-      <option value="จำหน่าย">จำหน่าย</option>
-      <option value="รอเลขครุภัณฑ์">รอเลขครุภัณฑ์</option>
-      <option value="เครื่องยังไม่พร้อมใช้งาน">เครื่องยังไม่พร้อมใช้งาน</option>
-    </select>
-    <button class="add-btn" onclick="openModal()">＋ เพิ่มเครื่องใหม่</button>
+    <div id="recordCount" style="font-size:12px;color:var(--muted);text-align:right;margin-top:4px"></div>
   </div>
-
-  <div class="qr-toolbar" aria-label="เครื่องมือพิมพ์ป้าย QR Code">
-    <div class="qr-toolbar-info">
-      <span id="qrSelectedCount">เลือกแล้ว 0 เครื่อง</span>
-      <span class="qr-toolbar-note">ป้าย 3×3 ซม. · A4 แผ่นละ 54 ป้าย · ใช้เครื่องสแกน 2D</span>
-    </div>
-    <button class="qr-tool-btn" type="button" onclick="selectAllVisibleQrAssets()">เลือกทั้งหมดที่แสดง</button>
-    <button class="qr-tool-btn" type="button" onclick="clearQrAssetSelection()">ล้าง</button>
-    <button class="qr-tool-btn primary" id="qrPdfBtn" type="button" onclick="createAssetQrPdf()" disabled>PDF / พิมพ์</button>
-  </div>
-
-  <!-- TABLE -->
-  <div class="card" style="padding:0;overflow:hidden">
-    <div class="tbl-wrap">
-      <table id="assetTable">
-        <thead>
-          <tr>
-            <th style="text-align:center;width:38px"><input id="qrCheckAll" class="qr-check" type="checkbox" aria-label="เลือกทั้งหมดที่แสดง" onchange="toggleAllVisibleQrAssets(this.checked)"></th>
-            <th style="text-align:center;width:46px">No.</th>
-            <th>เลขครุภัณฑ์</th>
-            <th>S/N</th>
-            <th>ID</th>
-            <th>ประเภท</th>
-            <th>สถานะ</th>
-            <th>หมายเหตุ</th>
-            <th style="text-align:center">จัดการ</th>
-          </tr>
-        </thead>
-        <tbody id="assetBody">
-          <tr class="empty-row"><td colspan="9"><div class="spinner"></div><br>กำลังโหลดข้อมูล...</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-  <div id="recordCount" style="font-size:12px;color:var(--muted);text-align:right;margin-top:4px"></div>
 </div>
 
 <!-- MODAL เพิ่ม/แก้ไข -->
@@ -306,7 +312,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
   <div class="modal-box">
     <div class="modal-head">
       <div class="modal-head-title" id="modalTitle">เพิ่มเครื่องใหม่</div>
-      <button class="modal-close" onclick="closeModal()">×</button>
+      <button class="modal-close" aria-label="ปิด" onclick="closeModal()">×</button>
     </div>
     <div class="modal-body">
       <input type="hidden" id="editRowIndex">
@@ -369,12 +375,13 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <div id="toast"></div>
 
 <script src="vendor/supabase.js"></script>
-<script src="supabase-client.js?v=20261104-pediatric-returns-1"></script>
+<script src="equipment-search.js?v=20261203-1"></script>
+<script src="mems-save-feedback.js?v=4"></script><script src="supabase-client.js?v=20261119-qr-number"></script>
 <script src="auth.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="vendor/jspdf.umd.min.js"></script>
 <script src="reports.js?v=20261104-print-1"></script>
-<script src="asset-qr.js?v=20261104-print-1"></script>
+<script src="asset-qr.js?v=20261119-qr-number"></script>
 <script>
   let allAssets = [];
 
@@ -415,31 +422,33 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     'รอเลขครุภัณฑ์': 'waiting',
     'เครื่องยังไม่พร้อมใช้งาน': 'not-ready'
   };
-  const STATUS_ICON = {
-    'ใช้งานได้': '✅',
-    'ชำรุด':    '⚠️',
-    'ส่งซ่อม':  '🔧',
-    'จำหน่าย':  '❌',
-    'รอเลขครุภัณฑ์': '🕓',
-    'เครื่องยังไม่พร้อมใช้งาน': '📋'
-  };
-
-  async function loadAssets() {
+  async function loadAssets(savedId) {
     try {
       // โหลดเป็นชุด — ทะเบียนเกิน 1,000 แถวจะถูกตัดเงียบๆ ถ้าโหลดครั้งเดียว
       const data = await fetchAllPages(() => supabase.from('assets').select('*').order('no', { ascending: true }).order('id'));
       allAssets = data.map(toAssetView);
+      const counts = new Map();
+      allAssets.forEach(asset => counts.set(asset.ประเภท, (counts.get(asset.ประเภท) || 0) + 1));
+      document.querySelectorAll('.type-chip').forEach(chip => {
+        const type = chip.dataset.type;
+        chip.querySelector('.type-count').textContent = type ? counts.get(type) || 0 : allAssets.length;
+      });
       pruneQrSelection();
-      updateStats();
-      renderTable(allAssets);
+      const savedAsset = allAssets.find(asset => asset._rowIndex === savedId);
+      if (savedAsset) {
+        revealSavedAsset(savedAsset);
+      } else {
+        applyFilter();
+      }
     } catch (err) {
       document.getElementById('assetBody').innerHTML =
-        `<tr class="empty-row"><td colspan="9">⚠️ โหลดข้อมูลไม่ได้: ${err.message}</td></tr>`;
+        `<tr class="empty-row" role="row"><td colspan="9" role="cell">⚠️ โหลดข้อมูลไม่ได้: ${err.message}</td></tr>`;
     }
   }
 
   function updateStats(subset) {
     const src = subset || allAssets;
+    document.getElementById('statScope').textContent = currentTypeFilter ? `รวม ${currentTypeFilter}` : 'ทุกประเภท';
     document.getElementById('statTotal').textContent  = src.length;
     document.getElementById('statOk').textContent     = src.filter(a => a.สถานะ === 'ใช้งานได้').length;
     document.getElementById('statBroken').textContent = src.filter(a => a.สถานะ === 'ชำรุด' || a.สถานะ === 'ส่งซ่อม').length;
@@ -453,26 +462,50 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
   function setTypeFilter(type) {
     currentTypeFilter = type;
     document.querySelectorAll('.type-chip').forEach(c => {
-      const matches = (type === '' && c.textContent === 'ทั้งหมด') || c.textContent === type;
+      const matches = c.dataset.type === type;
       c.classList.toggle('active', matches);
+      c.setAttribute('aria-pressed', String(matches));
     });
     applyFilter();
   }
 
   function applyFilter() {
-    const q  = document.getElementById('searchInput').value.toLowerCase();
+    const q  = document.getElementById('searchInput').value;
+    const search = memsCreateEquipmentSearch(q);
     const st = document.getElementById('statusFilter').value;
     const typeSubset = currentTypeFilter
       ? allAssets.filter(a => (a.ประเภท || '') === currentTypeFilter)
       : allAssets;
     updateStats(typeSubset);
-    const filtered = typeSubset.filter(a => {
-      const matchSt = !st || a.สถานะ === st;
-      const matchQ  = !q || [a['No.'], a.เลขครุภัณฑ์, a['S/N'], a.ID, a.ประเภท, a.หมายเหตุ]
-        .some(v => String(v || '').toLowerCase().includes(q));
-      return matchSt && matchQ;
-    });
+    const filtered = typeSubset.filter(a => (!st || a.สถานะ === st) && matchesAssetSearch(a, q, search));
     renderTable(filtered);
+    document.getElementById('assetScroll').scrollTop = 0;
+  }
+
+  function matchesAssetSearch(asset, query, search = memsCreateEquipmentSearch(query)) {
+    return search.matches({ equipment: asset.ประเภท, number: asset['No.'],
+      identifiers: [asset.เลขครุภัณฑ์, asset['S/N'], asset.ID], text: [asset.หมายเหตุ] });
+  }
+
+  function revealSavedAsset(asset) {
+    const search = document.getElementById('searchInput');
+    const status = document.getElementById('statusFilter');
+    if (!matchesAssetSearch(asset, search.value)) search.value = '';
+    if (status.value && status.value !== asset.สถานะ) status.value = '';
+    if (currentTypeFilter && currentTypeFilter !== asset.ประเภท) {
+      setTypeFilter(asset.ประเภท || '');
+    } else {
+      applyFilter();
+    }
+
+    const row = document.getElementById(`asset-row-${asset._rowIndex}`);
+    if (row) {
+      row.querySelector('.act-edit').focus({ preventScroll: true });
+      const viewport = document.getElementById('assetScroll');
+      const rowRect = row.getBoundingClientRect();
+      viewport.scrollTop += rowRect.top - viewport.getBoundingClientRect().top
+        - (viewport.clientHeight - rowRect.height) / 2;
+    }
   }
 
   function renderTable(assets) {
@@ -484,28 +517,30 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
         : `ทั้งหมด ${assets.length} รายการ`;
 
     if (!assets.length) {
-      body.innerHTML = '<tr class="empty-row"><td colspan="9">ไม่พบข้อมูล</td></tr>';
+      body.innerHTML = '<tr class="empty-row" role="row"><td colspan="9" role="cell">ไม่พบข้อมูล</td></tr>';
       updateQrSelectionBar();
       return;
     }
 
     body.innerHTML = assets.map(a => {
       const cls  = STATUS_CLASS[a.สถานะ] || 'ok';
-      const icon = STATUS_ICON[a.สถานะ]  || '✅';
       const ri   = a._rowIndex;
-      return `<tr>
-        <td style="text-align:center"><input class="qr-check qr-row-check" type="checkbox" aria-label="เลือก No.${a['No.']} เพื่อพิมพ์ QR" ${selectedQrAssetIds.has(String(ri)) ? 'checked' : ''} onchange="toggleQrAsset('${ri}', this.checked)"></td>
-        <td class="no-col">${a['No.']}</td>
-        <td class="asset-col">${a.เลขครุภัณฑ์ || '—'}</td>
-        <td class="sn-col">${a['S/N'] || '—'}</td>
-        <td class="sn-col">${a.ID || '—'}</td>
-        <td style="font-size:13px">${a.ประเภท || '—'}</td>
-        <td><span class="badge ${cls}">${icon} ${a.สถานะ || '—'}</span></td>
-        <td style="font-size:13px;color:var(--muted)">${a.หมายเหตุ || ''}</td>
-        <td>
+      return `<tr id="asset-row-${ri}" role="row">
+        <td class="asset-select-cell" role="cell" style="text-align:center"><label class="asset-check-target"><input class="qr-check qr-row-check" type="checkbox" aria-label="เลือก No.${a['No.']} เพื่อพิมพ์ QR" ${selectedQrAssetIds.has(String(ri)) ? 'checked' : ''} onchange="toggleQrAsset('${ri}', this.checked)"></label></td>
+        <td class="no-col" role="cell"><span class="asset-mobile-label">No. </span>${a['No.']}</td>
+        <td class="asset-col" role="cell"><span class="asset-mobile-label">เลขครุภัณฑ์ </span>${a.เลขครุภัณฑ์ || '—'}</td>
+        <td class="sn-col asset-serial-cell" role="cell"><span class="asset-mobile-label">S/N </span>${a['S/N'] || '—'}</td>
+        <td class="sn-col" role="cell"><span class="asset-mobile-label">ID </span>${a.ID || '—'}</td>
+        <td class="asset-type-cell" role="cell" style="font-size:13px">${a.ประเภท || '—'}</td>
+        <td class="asset-status-cell" role="cell"><span class="badge ${cls}">${a.สถานะ || '—'}</span></td>
+        <td class="asset-note-cell" role="cell" style="font-size:13px;color:var(--muted)">${a.หมายเหตุ || ''}</td>
+        <td class="asset-actions-cell" role="cell">
           <div class="act-wrap">
             <button class="act-btn act-edit" onclick="openModal(${ri})">✏️ แก้ไข</button>
-            <button class="act-btn act-del"  onclick="confirmDelete(${ri}, 'No.${a['No.']} ${a.เลขครุภัณฑ์||''}')">🗑️</button>
+            <details class="asset-row-actions">
+              <summary aria-label="ตัวเลือกเพิ่มเติมสำหรับ No.${a['No.']}">เพิ่มเติม</summary>
+              <button class="act-btn act-del" onclick="confirmDelete(${ri})">ลบเครื่อง</button>
+            </details>
           </div>
         </td>
       </tr>`;
@@ -593,17 +628,14 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
         updated_at: new Date().toISOString()
       };
 
-      if (rowIndex) {
-        const { error } = await supabase.from('assets').update(row).eq('id', parseInt(rowIndex, 10));
-        if (error) throw error;
-      } else {
-        const { error } = await supabase.from('assets').insert(row);
-        if (error) throw error;
-      }
+      const assets = supabase.from('assets');
+      const mutation = rowIndex ? assets.update(row).eq('id', rowIndex) : assets.insert(row);
+      const { data: saved, error } = await memsWithSaveFeedback(() => mutation.select('id').single());
+      if (error) throw error;
 
       showToast(rowIndex ? '✅ แก้ไขสำเร็จ' : '✅ เพิ่มเครื่องสำเร็จ');
       closeModal();
-      setTimeout(loadAssets, 1200);
+      await loadAssets(saved.id);
     } catch (err) {
       showToast('❌ ' + assetErrorText(err));
     } finally {
@@ -611,7 +643,10 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     }
   }
 
-  async function confirmDelete(rowIndex, label) {
+  async function confirmDelete(rowIndex) {
+    const asset = allAssets.find(item => item._rowIndex === rowIndex);
+    if (!asset) return;
+    const label = `No.${asset['No.']} ${asset.เลขครุภัณฑ์ || ''}`;
     if (!confirm(`ลบรายการ: ${label}\n\nยืนยันการลบ?`)) return;
     try {
       const { error } = await supabase.from('assets').delete().eq('id', rowIndex);
@@ -630,12 +665,25 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     setTimeout(() => t.classList.remove('show'), 2800);
   }
 
+  const registryHeader = document.querySelector('.header');
+  new ResizeObserver(() => {
+    document.querySelector('.registry-workspace').style.setProperty('--registry-header-height', `${registryHeader.offsetHeight}px`);
+  }).observe(registryHeader);
+
+  document.getElementById('assetStatsToggle').addEventListener('click', event => {
+    const button = event.currentTarget;
+    const expanded = button.getAttribute('aria-expanded') === 'true';
+    button.setAttribute('aria-expanded', String(!expanded));
+    button.textContent = expanded ? 'ดูสรุปสถานะเครื่อง' : 'ซ่อนสรุปสถานะเครื่อง';
+  });
+
   window.addEventListener('DOMContentLoaded', async () => {
     const profile = await memsGuard('assets');
     if (profile) loadAssets();
   });
 </script>
-<script src="site-footer.js?v=20261016-footer-1"></script>
-<script src="mascot.js?v=20261027-loop-1"></script>
+<script src="site-footer.js?v=1.1"></script>
+<script src="mascot.js?v=20261117-office-1"></script>
+<script src="mems-controls.js?v=20261117-office-1"></script>
 </body>
 </html>

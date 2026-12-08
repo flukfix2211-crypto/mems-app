@@ -7,7 +7,9 @@ function memsSummarizeUnkeyed(preparations, returns) {
       number: row.equipment_number, date: row.recorded_at, staff: row.prepared_by, reason: row.status });
   }
   for (const row of returns) {
-    if (!(row.action || '').includes('คืน') || row.note !== 'หน่วยงาน ' + row.ward + ' ไม่คีย์คืนเครื่อง') continue;
+    const missingReturn = row.note === 'หน่วยงาน ' + row.ward + ' ไม่คีย์คืนเครื่อง' ||
+      (row.staff_name && row.note === `หน่วยงานไม่คืนเครื่อง จนท.ศูนย์ ${row.staff_name} คืนเครื่องแทน`);
+    if (!(row.action || '').includes('คืน') || !missingReturn) continue;
     incidents.push({ kind: 'return', ward: row.ward || 'ไม่ระบุหน่วยงาน', equipment: row.equipment_name,
       number: row.equipment_number, date: row.recorded_at, staff: row.staff_name, reason: row.note });
   }
@@ -51,7 +53,7 @@ async function memsLoadUnkeyedStatistics() {
     };
     const [preparations, returns] = await Promise.all([
       fetchAllPages(() => query('prepare_records', 'id,ward,equipment_type,equipment_number,prepared_by,status,recorded_at').like('status', 'ยกเลิก:%')),
-      fetchAllPages(() => query('borrow_records', 'id,ward,equipment_name,equipment_number,staff_name,action,note,recorded_at').like('note', '%ไม่คีย์คืนเครื่อง')),
+      fetchAllPages(() => query('borrow_records', 'id,ward,equipment_name,equipment_number,staff_name,action,note,recorded_at').like('action', '%คืน%')),
     ]);
     if (request !== memsLoadUnkeyedStatistics.request) return;
     const data = memsSummarizeUnkeyed(preparations, returns);

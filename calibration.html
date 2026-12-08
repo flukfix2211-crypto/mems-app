@@ -6,10 +6,13 @@
 <title>Mems Calibration · MEMs</title>
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="mems-ui.css">
-<link rel="stylesheet" href="mems-auth-theme.css">
+<link rel="stylesheet" href="mems-auth-theme.css?v=20261117-office-1">
 <link rel="stylesheet" href="pm-reports.css">
-<link rel="stylesheet" href="calibration.css">
-<link rel="stylesheet" href="site-footer.css?v=20261016-footer-1">
+<link rel="stylesheet" href="calibration.css?v=standard-equipment-super-admin">
+<link rel="stylesheet" href="site-footer.css?v=20261117-bars-1">
+<link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
+<link rel="stylesheet" href="calibration-discover.css?v=1">
+<link rel="stylesheet" href="calibration-history.css?v=20261117-1">
 </head>
 <body class="mems-pm mems-calibration">
 <header class="pm-header"><div class="pm-header-inner"><a class="pm-brand" href="index.html"><img src="logo.png" alt=""><span><strong>MEMs</strong><small>ศูนย์เครื่องมือแพทย์</small></span></a><div class="pm-header-actions"><div id="memsUserBadge"></div><nav><a href="index.html">← หน้าหลัก</a></nav></div></div></header>
@@ -31,6 +34,7 @@
     <button id="calNewTab" type="button" aria-pressed="true">01 ลงทะเบียนเครื่องมือ</button>
     <button id="calQueueTab" type="button" aria-pressed="false">02 ผู้ปฏิบัติการ</button>
     <button id="calHistoryTab" type="button" aria-pressed="false">03 ประวัติการสอบเทียบ</button>
+    <button id="calTrashTab" type="button" aria-haspopup="dialog">ถังขยะ</button>
   </nav>
 
   <section id="calPicker" class="cal-picker" aria-labelledby="calPickerTitle">
@@ -41,6 +45,8 @@
         <p>เลือกประเภทเครื่องมือเพื่อเริ่มลงทะเบียน หรือไปต่อที่คิวสอบเทียบและประวัติ</p>
       </div>
       <div class="cal-picker-actions" aria-label="ทางลัด">
+        <button id="calRegisteredOpen" type="button">รายการที่ลงทะเบียนแล้ว</button>
+        <button id="calStandardSettings" type="button" hidden>ตั้งค่า Standard Used</button>
         <button id="calPickerQueueButton" type="button">เปิดคิวสอบเทียบ</button>
         <button id="calPickerHistoryButton" type="button">ค้นประวัติ / PDF</button>
       </div>
@@ -83,7 +89,7 @@
     <div id="calExtraTypes"></div>
     <details class="card cal-catalogue">
       <summary>ประเภทอื่นจาก cal1 <span id="calCatalogueCount"></span></summary>
-      <p>รายการจากตาราง Gain ในโปรแกรมเดิม ส่วนนี้เปิดดูชื่อได้และยังไม่มีฟอร์มกรอกใน MEMS</p>
+      <p>ประเภทและสูตรที่ถอดจากตาราง Gain และคิวรี Print Cert ใน Access เดิม โดยเลือกจากการ์ดด้านบนเพื่อเปิดฟอร์มสอบเทียบ</p>
       <ul id="calCatalogueNames"></ul>
     </details>
   </section>
@@ -93,29 +99,56 @@
     <p>กรอกรายละเอียดเพื่อเพิ่มเครื่องในทะเบียนสอบเทียบ</p>
     <div class="fields">
       <label>ชื่อเครื่องมือ<input name="name" id="calRegisterName" readonly required maxlength="160"></label>
-      <label>หน่วยงาน<select name="department" id="calRegisterDepartment" required></select></label>
-      <label>ID เครื่องมือ<input name="tool_code" required maxlength="100" autocomplete="off"></label>
+      <div>
+        <label>หน่วยงาน<select name="department" id="calRegisterDepartment" required></select></label>
+        <button id="calDepartmentOpen" type="button" aria-haspopup="dialog">+ เพิ่มหน่วยงาน</button>
+      </div>
+      <label>ID เครื่องมือ<input id="calRegisterCode" name="tool_code" required maxlength="100" autocomplete="off" aria-describedby="calDuplicateNotice"></label>
       <label>เลขครุภัณฑ์<input name="inventory_no" maxlength="100" autocomplete="off"></label>
       <label>ยี่ห้อ<input name="manufacturer" maxlength="100"></label>
       <label>รุ่น<input name="model" maxlength="100"></label>
       <label>S/N<input name="serial_number" maxlength="100"></label>
     </div>
-    <div class="cal-buttons"><button id="calRegisterSave" class="primary" type="submit">บันทึกทะเบียนเครื่องมือ</button></div>
+    <p id="calDuplicateNotice" class="notice" role="status" hidden></p>
+    <div class="cal-buttons"><button id="calRegisterSave" class="primary" type="submit">บันทึกทะเบียนเครื่องมือ</button><button id="calRegisteredFromForm" type="button">รายการที่ลงทะเบียนแล้ว</button></div>
   </form>
+  <section id="calRegistered" class="card" hidden aria-labelledby="calRegisteredTitle">
+    <button id="calRegisteredBack" class="cal-back" type="button">← กลับไปเลือกประเภท</button>
+    <h1 id="calRegisteredTitle" tabindex="-1">รายการที่ลงทะเบียนแล้ว</h1>
+    <label>ค้นหาจาก ID ชื่อเครื่อง หรือหน่วยงาน<input id="calRegisteredSearch" type="search" maxlength="100"></label>
+    <p id="calRegisteredCount" role="status"></p>
+    <div id="calRegisteredList"></div>
+    <div class="cal-buttons"><button id="calRegisteredPrev" type="button" disabled>← ก่อนหน้า</button><button id="calRegisteredNext" type="button" disabled>ถัดไป →</button></div>
+  </section>
   <section id="calQueue" class="card" hidden>
     <span class="pill">02 / ผู้ปฏิบัติการ</span>
     <h1 id="calQueueTitle" tabindex="-1">คิวสอบเทียบเครื่องมือ</h1>
-    <p>ค้นหาเครื่องจากทะเบียน แล้วเลือกบันทึกผลสอบเทียบ</p>
+    <p>ค้นหาเครื่องจากทะเบียน เปิดดูข้อมูล แล้วเริ่มบันทึกผลสอบเทียบ</p>
     <form id="calQueueFilters" class="fields">
-      <label>ค้นหา ID หรือเลขครุภัณฑ์<input id="calQueueSearch" type="search" maxlength="100" placeholder="พิมพ์ ID หรือเลขครุภัณฑ์"></label>
+      <label>ค้นหาเครื่องมือ<input id="calQueueSearch" type="search" maxlength="100" placeholder="ชื่อเครื่อง, ID หรือเลขครุภัณฑ์"></label>
       <label>หน่วยงาน<select id="calQueueDepartment"></select></label>
       <label>ประเภทเครื่องมือ<select id="calQueueType"></select></label>
       <label>จัดกลุ่มรายการ<select id="calQueueGroup"><option value="department">ตามหน่วยงาน</option><option value="method">ตามประเภทเครื่องมือ</option></select></label>
     </form>
-    <p id="calQueueCount" aria-live="polite"></p>
-    <div id="calQueueList"></div>
+    <div class="cal-discover-toolbar">
+      <p id="calQueueCount" aria-live="polite"></p>
+      <button id="calQueueClear" type="button" hidden>ล้างตัวกรอง</button>
+      <div class="cal-discover-toggle" role="group" aria-label="มุมมองคิวสอบเทียบ">
+        <button type="button" data-cal-queue-view="cards" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg> การ์ด</button>
+        <button type="button" data-cal-queue-view="list" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1"/></svg> รายการ</button>
+      </div>
+    </div>
+    <div id="calQueueList" data-view="cards"></div>
     <div class="cal-buttons"><button id="calQueuePrev" type="button">← ก่อนหน้า</button><button id="calQueueNext" type="button">ถัดไป →</button></div>
   </section>
+  <dialog id="calQueuePreview" class="cal-signer-dialog cal-discover-preview" aria-labelledby="calQueuePreviewTitle">
+    <div class="section-head">
+      <div><span class="pill">ข้อมูลจากทะเบียนสอบเทียบ</span><h2 id="calQueuePreviewTitle"></h2></div>
+      <form method="dialog"><button type="submit" autofocus>ปิด</button></form>
+    </div>
+    <dl id="calQueuePreviewDetails"></dl>
+    <div class="cal-buttons"><button class="primary" id="calQueuePreviewStart" type="button">เริ่มสอบเทียบ →</button></div>
+  </dialog>
   <form id="calForm" hidden>
   <button id="calBack" class="cal-back" type="button">← กลับไปคิวสอบเทียบ</button>
   <section class="hero">
@@ -124,52 +157,139 @@
   </section>
   <section class="card" aria-labelledby="identity">
     <h2 id="identity"><span>01</span> เครื่องมือและข้อมูลการสอบเทียบ</h2>
-    <dl id="calToolSummary" class="cal-tool-summary"></dl>
-    <div class="fields">
-      <select id="device" hidden aria-hidden="true"><option value="general">General Thermometer</option><option value="refrig">Refrig. Thermometer</option><option value="infusion">Infusion Pump</option></select>
-
-      <label>เลขที่ใบรับรอง<input id="calCertificate" required maxlength="80" autocomplete="off" readonly><small>ระบบรันเลขตามรูปแบบ cal1 · CA-5-ปี พ.ศ.-10731-ลำดับ 5 หลัก</small></label>
-      <label>วันที่สอบเทียบ<input id="calDate" type="date" required min="2000-01-01" max="2100-12-31"></label>
-      <label>ผู้ปฏิบัติการ<input id="calOperator" list="calOperatorOptions" required maxlength="160" autocomplete="off"><datalist id="calOperatorOptions"></datalist><small id="calOperatorHint">กำลังโหลดรายชื่อผู้ปฏิบัติงานจาก PM…</small></label>
-      <label>เครื่องมาตรฐาน / เลขอ้างอิง<input id="calStandardReference" maxlength="200"><small id="calStandardHint"></small></label>
-      <label>อุณหภูมิแวดล้อม (°C)<input id="calAmbientTemperature" type="number" step="any"></label>
-      <label>ความชื้นสัมพัทธ์ (%)<input id="calHumidity" type="number" step="any" min="0" max="100"></label>
-      <label class="cal-notes">หมายเหตุ<textarea id="calNotes" rows="2" maxlength="1000"></textarea></label>
+    <select id="device" hidden aria-hidden="true"><option value="general">General Thermometer</option><option value="refrig">Refrig. Thermometer</option><option value="infusion">Infusion Pump</option></select>
+    <div class="cal-entry-overview">
+      <div class="cal-entry-equipment">
+        <label class="cal-certificate-field">Cal No. · เลขที่ใบรับรอง<input id="calCertificate" required maxlength="80" autocomplete="off" readonly><small>ระบบรันเลขตามรูปแบบ cal1 · CA-5-ปี พ.ศ.-10731-ลำดับ 5 หลัก</small></label>
+        <h3>Equipment · เครื่องมือ</h3>
+        <dl id="calToolSummary" class="cal-tool-summary"></dl>
+      </div>
+      <div class="cal-entry-work">
+        <div class="cal-work-heading"><div><span>Calibration record</span><strong>ข้อมูลการสอบเทียบ</strong></div><span class="cal-entry-status"><i aria-hidden="true"></i> แบบบันทึกผล</span></div>
+        <div class="cal-entry-fields">
+          <label>วันที่สอบเทียบ<input id="calDate" type="date" required min="2000-01-01" max="2100-12-31"></label>
+          <label>ผู้ปฏิบัติการ<select id="calOperator" required><option value="">เลือกผู้ปฏิบัติการ</option></select><datalist id="calOperatorOptions"></datalist><small id="calOperatorHint">กำลังโหลดรายชื่อผู้ปฏิบัติงานจาก PM…</small></label>
+          <label>อุณหภูมิแวดล้อม (°C)<input id="calAmbientTemperature" type="number" step="any"></label>
+          <label>ความชื้นสัมพัทธ์ (%)<input id="calHumidity" type="number" step="any" min="0" max="100"></label>
+          <label class="cal-notes">หมายเหตุ<textarea id="calNotes" rows="2" maxlength="1000"></textarea></label>
+        </div>
+      </div>
     </div>
   </section>
   <section class="card" aria-labelledby="measurements">
     <div class="section-head">
-      <div><h2 id="measurements"><span>02</span> บันทึกค่าที่วัด</h2><p id="calStandardsHint">กรอกค่า STD แล้วระบบเติมค่ามาตรฐานทั้ง 3 รอบให้ตามค่า STD อัตโนมัติ แก้แต่ละรอบได้</p><p>กด Tab หรือ Enter เพื่อเลื่อนไปช่องถัดไปในตาราง</p></div><span class="pill">วัด 3 รอบ</span>
+      <div><h2 id="measurements"><span>02</span> บันทึกค่าที่วัด</h2><p id="calStandardsHint">กรอกค่า STD แล้วระบบเติมค่ามาตรฐานทั้ง 3 รอบให้ตามค่า STD อัตโนมัติ แก้แต่ละรอบได้</p><p>ใช้ปุ่มลูกศรเพื่อเลื่อนระหว่างช่อง หรือกด Tab หรือ Enter เพื่อไปช่องถัดไป</p></div><span class="pill">วัด 3 รอบ</span>
     </div>
     <div id="sheets"></div>
   </section>
+  <section class="cal-standard-used" aria-labelledby="calStandardTitle">
+    <div class="cal-standard-used-title"><span class="cal-standard-mark" aria-hidden="true">✓</span><div><h2 id="calStandardTitle">Standard Used</h2><p>เครื่องมาตรฐานและเลขอ้างอิง</p></div></div>
+    <label>เครื่องมาตรฐาน / เลขอ้างอิง<input id="calStandardReference" maxlength="2000" aria-describedby="calStandardHint"><small id="calStandardHint"></small></label>
+    <label id="calAccessStandardField" hidden>เพิ่มเครื่องมาตรฐานที่ใช้<select id="calAccessStandard"></select></label>
+  </section>
   <section class="card" aria-labelledby="uncertainty">
-    <h2 id="uncertainty"><span>03</span> ค่าความไม่แน่นอน</h2>
-    <p>กรอก UCB ครบ 4 ช่องต่อพารามิเตอร์เพื่อคำนวณ U (k = 2) หากรายการใดเป็นศูนย์ให้ใส่ 0</p>
+    <h2 id="uncertainty"><span>03</span> ค่าความไม่แน่นอน (ไม่บังคับกรอก)</h2>
     <div id="budgets"></div>
     <details><summary>ดูสูตรที่ใช้ในตาราง</summary><p id="rule"></p><p>SD ใช้ตัวหาร 2 จากการวัด 3 รอบ · UCA = SD ÷ √3 · U = 2 × √(UCA² + UCB1² + UCB2² + UCB3² + UCB4²)</p></details>
   </section>
 
   <div class="cal-buttons"><button class="primary" id="calSave" type="submit">บันทึกผลสอบเทียบ</button></div>
   </form>
-  <section class="card" id="calHistory" hidden>
-    <span class="pill">03 / ผลการสอบเทียบ</span>
-    <h1>ประวัติการสอบเทียบ</h1>
-    <form id="calFilters" class="fields">
-      <label>ค้นหา ID, เลขครุภัณฑ์ หรือเลขใบรับรอง<input id="calHistorySearch" type="search" maxlength="100"></label>
-      <label>หน่วยงาน<select id="calFilterDepartment"></select></label>
-      <label>ประเภทเครื่องมือ<select id="calFilterType"></select></label>
-      <div class="cal-buttons"><button type="submit">ค้นหา</button></div>
-    </form>
-    <div class="cal-buttons"><button id="calPrintFiltered" type="button" disabled>PDF / พิมพ์รายการที่กรอง</button><button id="calSignerSettings" type="button">ตั้งค่าผู้ทดสอบ / ผู้อนุมัติ</button></div>
-    <p id="calCount" aria-live="polite"></p>
-    <div class="scroll">
-      <table class="cal-history"><thead><tr><th>วันที่</th><th>เลขที่ใบรับรอง</th><th>หน่วยงาน</th><th>ประเภทเครื่องมือ</th><th>เครื่องมือ</th><th>รายละเอียด / รายงาน</th></tr></thead><tbody id="calList"></tbody></table>
+  <section class="card" id="calHistory" aria-labelledby="calHistoryTitle" hidden>
+    <h1 id="calHistoryTitle">ประวัติการสอบเทียบ</h1>
+    <div class="cal-history-workspace">
+      <aside class="cal-history-sidebar" aria-labelledby="calHistoryTypesTitle">
+        <h2 id="calHistoryTypesTitle">ประเภทเครื่องมือ</h2>
+        <div id="calHistoryTypes" class="cal-history-types" role="group" aria-labelledby="calHistoryTypesTitle"></div>
+      </aside>
+      <div class="cal-history-board">
+        <form id="calFilters" class="fields">
+          <label class="cal-history-search">ค้นหา ID, เลขครุภัณฑ์ หรือเลขใบรับรอง<input id="calHistorySearch" type="search" maxlength="100"></label>
+          <label>หน่วยงาน<select id="calFilterDepartment"></select></label>
+          <select id="calFilterType" hidden aria-hidden="true"></select>
+          <div class="cal-buttons"><button class="primary" type="submit">ค้นหา</button></div>
+        </form>
+        <div class="cal-buttons"><button id="calPrintFiltered" type="button" disabled>PDF / พิมพ์รายการที่กรอง</button><button id="calSignerSettings" type="button">ตั้งค่าผู้ทดสอบ / ผู้อนุมัติ</button><button id="calPdfSettings" type="button">ตั้งค่าโครงร่าง PDF</button></div>
+        <p id="calCount" aria-live="polite"></p>
+        <div class="scroll cal-history-scroll" id="calHistoryScroll" tabindex="0" role="region" aria-label="รายการประวัติการสอบเทียบ">
+          <table class="cal-history"><thead><tr><th>วันที่</th><th>เลขที่ใบรับรอง</th><th>หน่วยงาน</th><th>ประเภทเครื่องมือ</th><th>เครื่องมือ</th><th>รายละเอียด / รายงาน</th></tr></thead><tbody id="calList"></tbody></table>
+        </div>
+        <div class="cal-buttons"><button id="calPrev" type="button" disabled>← ก่อนหน้า</button><button id="calNext" type="button" disabled>ถัดไป →</button></div>
+      </div>
     </div>
-    <div class="cal-buttons"><button id="calPrev" type="button" disabled>← ก่อนหน้า</button><button id="calNext" type="button" disabled>ถัดไป →</button></div>
   </section>
   </div>
 </main>
+<dialog id="calDepartmentDialog" class="cal-signer-dialog" aria-labelledby="calDepartmentTitle">
+  <form id="calDepartmentForm">
+    <div class="section-head"><h2 id="calDepartmentTitle">เพิ่มหน่วยงาน</h2><button id="calDepartmentClose" type="button">ปิด</button></div>
+    <label>ชื่อหน่วยงาน<input name="name" maxlength="200" autocomplete="off" required autofocus></label>
+    <div class="cal-buttons"><button id="calDepartmentSave" class="primary" type="submit">บันทึกหน่วยงาน</button></div>
+    <p id="calDepartmentStatus" role="status"></p>
+  </form>
+</dialog>
+<dialog id="calTrashDialog" class="cal-signer-dialog" aria-labelledby="calTrashTitle">
+  <div class="section-head"><h2 id="calTrashTitle">ถังขยะสอบเทียบ</h2><button id="calTrashClose" type="button">ปิด</button></div>
+  <p>กู้คืนได้ภายใน 30 วัน ระบบจะลบถาวรอัตโนมัติเมื่อครบกำหนด</p>
+  <p id="calTrashStatus" role="status"></p>
+  <div id="calTrashList"></div>
+</dialog>
+<dialog id="calStandardDialog" class="cal-signer-dialog" aria-labelledby="calStandardTitle">
+  <form id="calStandardForm">
+    <div class="section-head"><h2 id="calStandardTitle">ตั้งค่า Standard Used</h2><button id="calStandardClose" type="button">ปิด</button></div>
+    <div class="cal-standard-picker">
+      <label>เครื่องมาตรฐาน<select id="calStandardEdit"></select></label>
+      <button id="calStandardDelete" type="button" hidden disabled>ลบเครื่องที่เลือก</button>
+    </div>
+    <div class="fields">
+      <label>ยี่ห้อ / ชื่อเครื่อง<input name="manufacturer" maxlength="80" required></label>
+      <label>รุ่น<input name="model" maxlength="80"></label>
+      <label>S/N<input name="serial_number" maxlength="80"></label>
+      <label>Cert No.<input name="certificate_no" maxlength="80"></label>
+      <label>Cal Date<input name="calibrated_on" type="date"></label>
+      <label>Due Date<input name="due_on" type="date"></label>
+    </div>
+    <fieldset class="cal-signer-card">
+      <legend>ประเภทเครื่องที่ใช้มาตรฐานนี้</legend>
+      <div id="calStandardMethods" style="max-height:14rem;overflow:auto"></div>
+    </fieldset>
+    <div class="cal-buttons"><button id="calStandardSave" class="primary" type="submit">บันทึกเครื่องมาตรฐาน</button></div>
+    <p id="calStandardStatus" role="status"></p>
+  </form>
+</dialog>
+<dialog id="calPdfDialog" class="cal-signer-dialog" aria-labelledby="calPdfTitle">
+  <form id="calPdfLayoutForm">
+    <div class="section-head"><h2 id="calPdfTitle">ตั้งค่าโครงร่าง PDF</h2><button id="calPdfClose" type="button">ปิด</button></div>
+    <p>โลโก้โรงพยาบาลใช้ร่วมกันทุกเครื่อง การตั้งค่าอื่นบันทึกในเบราว์เซอร์นี้</p>
+    <div class="fields">
+      <label>แนวกระดาษ A4<select name="orientation"><option value="portrait">แนวตั้ง</option><option value="landscape">แนวนอน</option></select></label>
+      <label>จัดแนวชื่อใบรับรอง<select name="titleAlign"><option value="center">กลาง</option><option value="left">ซ้าย</option><option value="right">ขวา</option></select></label>
+      <label>ชื่อใบรับรอง<input name="title" maxlength="90" required></label>
+      <label>ขนาดชื่อใบรับรอง (pt)<input name="titleSize" type="number" min="10" max="24" required></label>
+      <label>ชื่อโรงพยาบาล<input name="hospital" maxlength="90" required></label>
+      <label>ชื่อหน่วยงาน<input name="center" maxlength="90" required></label>
+      <label>ขนาดข้อความหัวกระดาษ (pt)<input name="headerSize" type="number" min="10" max="20" required></label>
+      <label>ขยับชื่อใบรับรองขึ้น / ลง (มม.)<input name="titleY" type="number" min="-3" max="3" required></label>
+      <label>ขยับโลโก้ซ้าย / ขวา (มม.)<input name="logoX" type="number" min="-12" max="3" required></label>
+      <label>ขยับโลโก้ขึ้น / ลง (มม.)<input name="logoY" type="number" min="-6" max="3" required></label>
+      <label>ขนาดโลโก้ (%)<input name="logoScale" type="number" min="40" max="150" required></label>
+      <label id="calPdfLogoField" hidden>โลโก้โรงพยาบาล (PNG / JPEG)<input id="calPdfLogo" type="file" accept="image/png,image/jpeg"></label>
+      <label>ฟอนต์ใบเซอร์ (.ttf)<input id="calPdfFont" type="file" accept=".ttf,font/ttf" aria-describedby="calPdfFontName"><small id="calPdfFontName"></small></label>
+      <label>ข้อความหมายเหตุท้ายกระดาษ<input name="comment" maxlength="160"></label>
+      <label>ที่อยู่ท้ายกระดาษ<input name="address" maxlength="160"></label>
+    </div>
+    <p>ค่าติดลบขยับไปทางซ้ายหรือขึ้น</p>
+    <p><img id="calPdfLogoPreview" src="hospital-seal.png" width="56" height="56" style="object-fit:contain" alt="ตัวอย่างโลโก้โรงพยาบาล"></p>
+    <div class="cal-buttons">
+      <button id="calPdfClearFont" type="button">ใช้ฟอนต์เดิม</button>
+      <button id="calPdfReset" type="button">คืนค่าเริ่มต้น</button>
+      <button id="calPdfPreviewLayout" type="button">ดูตัวอย่าง PDF</button>
+      <button type="submit" class="primary">บันทึกการตั้งค่า</button>
+    </div>
+    <p id="calPdfLayoutStatus" role="status"></p>
+    <iframe id="calPdfLayoutPreview" title="ตัวอย่างโครงร่างใบรับรอง PDF" hidden style="width:100%;height:55vh;border:0"></iframe>
+  </form>
+</dialog>
 <dialog id="calSignerDialog" class="cal-signer-dialog" aria-labelledby="calSignerTitle">
   <form id="calSignerForm">
     <div class="section-head"><h2 id="calSignerTitle">ตั้งค่าผู้ลงนามในใบรับรอง</h2><button id="calSignerClose" type="button" aria-label="ปิด">ปิด</button></div>
@@ -209,16 +329,18 @@
 <div id="loginOverlay" class="auth-overlay" style="display:none"><form class="auth-box" onsubmit="event.preventDefault();memsHandleLogin()"><h2>เข้าสู่ระบบ MEMs</h2><p>ใช้บัญชีเดียวกับระบบเดิม</p><input id="authUser" autocomplete="username" placeholder="ชื่อผู้ใช้" aria-label="ชื่อผู้ใช้" required><input id="authPass" type="password" autocomplete="current-password" placeholder="รหัสผ่าน" aria-label="รหัสผ่าน" required><div id="authErr" role="alert" style="display:none"></div><button id="authBtn" type="submit">เข้าสู่ระบบ</button></form></div><div id="forbiddenOverlay" class="auth-overlay" style="display:none"><div class="auth-box"><h2>ยังไม่มีสิทธิ์ใช้งาน</h2><p>ให้แอดมินอนุญาตเมนู Mems Calibration</p><a href="index.html">กลับหน้าหลัก</a></div></div>
 
 <script src="vendor/supabase.js"></script>
-<script src="supabase-client.js"></script>
-<script src="auth.js?v=calibration-1"></script>
+<script src="equipment-search.js?v=20261203-1"></script>
+<script src="mems-save-feedback.js?v=4"></script><script src="supabase-client.js?v=20261117-return-checks-2"></script>
+<script src="auth.js?v=20261118-staff-defaults"></script>
 <script src="vendor/jspdf.umd.min.js"></script>
 <script src="vendor/jspdf.plugin.autotable.min.js"></script>
 <script src="reports.js"></script>
-<script src="calibration-catalogue.js"></script>
+<script src="calibration-catalogue.js?v=optional-digital-bp"></script>
+<script src="calibration-access-standards.js"></script>
 <script src="calibration-calculation.js"></script>
-<script src="calibration-form.js"></script>
-<script src="calibration.js"></script>
-<script src="site-footer.js?v=20261016-footer-1"></script>
+<script src="calibration-form.js?v=20261118-measurements-keyboard"></script>
+<script src="calibration.js?v=20261204-save-feedback-2"></script>
+<script src="site-footer.js?v=1.1"></script>
+<script src="mems-controls.js?v=20261117-office-1"></script>
 </body>
-</html>
-
+</html>\n

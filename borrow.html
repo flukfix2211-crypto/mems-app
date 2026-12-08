@@ -646,11 +646,74 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 }
 </style>
 <link rel="stylesheet" href="mems-ui.css?v=20261104-centered-popups-1">
-<link rel="stylesheet" href="site-footer.css?v=20261016-footer-1">
-<link rel="stylesheet" href="mems-auth-theme.css?v=20260923-app-2">
+<link rel="stylesheet" href="site-footer.css?v=20261117-bars-1">
+<link rel="stylesheet" href="mems-auth-theme.css?v=20261117-office-1">
 <link rel="stylesheet" href="operations-office.css?v=20260923-ops-2">
 <link rel="stylesheet" href="borrow-success.css?v=20261027-mascot-1">
 <link rel="stylesheet" href="equipment-lifecycle.css?v=20261022-return-type-original-rows-2">
+<link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
+<style id="mems-borrow-kiosk-layout">
+.mems-kiosk-refresh { display: none; }
+.mems-kiosk-refresh-status {
+  position: fixed;
+  inset: 0;
+  z-index: 12000;
+  display: grid;
+  place-items: center;
+  background: rgba(20, 43, 64, .16);
+}
+.mems-kiosk-refresh-status[hidden] { display: none; }
+.mems-kiosk-refresh-indicator {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: #fff;
+  color: #142b40;
+  box-shadow: 0 4px 16px rgba(20, 43, 64, .18);
+}
+.mems-kiosk-refresh-spinner {
+  width: 22px;
+  height: 22px;
+  border: 3px solid #d5e4eb;
+  border-top-color: #0a6478;
+  border-radius: 50%;
+  animation: mems-kiosk-refresh-spin .65s linear infinite;
+}
+@keyframes mems-kiosk-refresh-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .mems-kiosk-refresh-spinner { animation: none; }
+}
+
+@media screen and (orientation: portrait) and (min-width: 650px) and (min-height: 900px) {
+  body.mems-borrow.mems-has-site-footer { min-height: 100dvh; }
+  body.mems-borrow > .content { padding-bottom: 24px !important; }
+  body.mems-borrow .mems-borrow-submit-spacer { display: none; }
+  body.mems-borrow .submit-bar {
+    position: static;
+    padding: 0;
+    background: transparent !important;
+  }
+  body.mems-borrow .submit-bar #submitBtn { max-width: none; }
+  body.mems-borrow > .site-footer--with-sticky-action { margin-bottom: 0; }
+  body.mems-borrow .mems-kiosk-refresh {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: max-content;
+    min-height: 54px;
+    margin: 14px 0 0 auto;
+    padding: 0 20px;
+    border: 2px solid #fff;
+    border-radius: 12px;
+    background: #fff;
+    color: #142b40;
+    font: 800 18px var(--mems-font-family, Sarabun, sans-serif);
+    cursor: pointer;
+  }
+}
+</style>
 </head>
 <body class="mems-operation mems-borrow">
 
@@ -716,7 +779,14 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     padding:6px 14px;border-radius:20px;
     font-size:14px;font-weight:700;
   "></div>
+  <button type="button" class="mems-kiosk-refresh" id="memsKioskRefresh">รีเฟรชหน้าจอ</button>
 </header>
+<div id="memsKioskRefreshStatus" class="mems-kiosk-refresh-status" role="status" aria-live="polite" hidden>
+  <div class="mems-kiosk-refresh-indicator">
+    <span class="mems-kiosk-refresh-spinner" aria-hidden="true"></span>
+    <span>กำลังรีเฟรชหน้าจอ…</span>
+  </div>
+</div>
 
 <!-- ====== CONTENT ====== -->
 <div class="content">
@@ -959,7 +1029,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
   <!-- ผู้ยืม/ผู้คืน -->
   <div class="card">
     <div class="sec-label"><span class="req-dot"></span>ผู้ยืม / ผู้คืน</div>
-    <input type="text" class="field" id="staffName" lang="th" inputmode="text" enterkeyhint="done" autocomplete="name" autocapitalize="none" autocorrect="on" spellcheck="false" placeholder="กรุณาใส่ชื่อจริง">
+    <input type="text" class="field" id="staffName" lang="th" inputmode="text" enterkeyhint="done" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="กรุณาใส่ชื่อจริง">
   </div>
 
   <!-- บันทึกย้อนหลัง: ระบุวัน-เวลาที่ยืม/คืนจริง เพื่อให้นับวันยืมและวันครบเปลี่ยน Circuit ถูกต้อง (เฉพาะแอดมิน — แสดงหลังตรวจสิทธิ์) -->
@@ -973,7 +1043,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     </details>
   </div>
 
-  <div style="height:80px"></div>
+  <div class="mems-borrow-submit-spacer" style="height:80px"></div>
 
 <!-- ====== SUBMIT BAR ====== -->
 <div class="submit-bar">
@@ -998,9 +1068,9 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 </div>
 
 <script src="vendor/supabase.js"></script>
-<script src="supabase-client.js?v=20261104-pediatric-returns-1"></script>
+<script src="mems-save-feedback.js?v=4"></script><script src="supabase-client.js?v=20261119-qr-number"></script>
 <script src="auth.js"></script>
-<script src="borrow-qr.js?v=20261024-er-high-flow"></script>
+<script src="borrow-qr.js?v=20261119-qr-prepared-ward"></script>
 <script src="mems-clock.js?v=20260924-clock-status-1"></script>
 <script>
 /* ====== STATE ====== */
@@ -1109,7 +1179,8 @@ function setAction(a) {
   if (typeof memsSyncQrScanCard === 'function') memsSyncQrScanCard(a);
   document.querySelectorAll('.action-btn').forEach(b => b.classList.remove('active'));
   document.querySelector('.action-btn.' + a).classList.add('active');
-  document.body.className = 'mode-' + a;
+  document.body.classList.toggle('mode-borrow', a === 'borrow');
+  document.body.classList.toggle('mode-return', a === 'return');
   // โหมดยืม: ซ่อนช่องกรอกเลขเอง (ยืมได้เฉพาะเครื่องที่เตรียมไว้)
   if (a === 'borrow') {
     document.getElementById('normalNumCard').style.display = 'none';
@@ -1152,6 +1223,7 @@ function setShift(s) {
 window.addEventListener('DOMContentLoaded', async () => {
   const profile = await memsGuard('borrow');
   if (!profile) return;
+  await memsInitEquipmentLifecycle();
   if (typeof memsLoadQrScannerSetting === 'function') await memsLoadQrScannerSetting();
   if (memsIsAdmin()) document.getElementById('backdateCard').style.display = '';
   setShift(detectShift());
@@ -1762,7 +1834,7 @@ async function submitTransfer() {
   };
 
   try {
-    await saveBorrowRecord(payload);
+    await memsWithSaveFeedback(() => saveBorrowRecord(payload));
     const movedEquip = tfCtx.equip, movedNum = tfCtx.num;
     closeTransferModal();
     allEquipStatus = null;
@@ -1863,7 +1935,7 @@ function resetForm() {
   const pb = document.getElementById('preparedBanner');
   if (pb) { pb.style.display = 'none'; pb.innerHTML = ''; }
   setShift(detectShift()); // re-detect shift after reset
-  document.body.className = '';
+  document.body.classList.remove('mode-borrow', 'mode-return');
   const btn = document.getElementById('submitBtn');
   btn.disabled   = false;
   btn.textContent = 'บันทึกรายการ';
@@ -1886,7 +1958,7 @@ function resetForm() {
       </div>
       <div>
         <div style="font-size:12px;font-weight:700;color:var(--muted);margin-bottom:6px">ชื่อผู้ย้าย</div>
-        <input type="text" class="field" id="tfStaffName" placeholder="กรุณาใส่ชื่อจริง">
+        <input type="text" class="field" id="tfStaffName" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="กรุณาใส่ชื่อจริง">
       </div>
       <button id="tfSubmitBtn" onclick="submitTransfer()" style="margin-top:2px;padding:13px;border:none;border-radius:12px;background:#0A6478;color:#fff;font-weight:800;font-size:15px;cursor:pointer">ยืนยันย้ายวอร์ด</button>
     </div>
@@ -1952,12 +2024,42 @@ function resetForm() {
         </div>
       </div>
     </div>
-    <div style="padding:12px 20px;border-top:1px solid #C5E3ED;text-align:center;font-size:11px;color:#6A8A96;flex-shrink:0">MEMs v1.0 — งานศูนย์เครื่องมือแพทย์ โรงพยาบาลพหลพลพยุหเสนา</div>
+    <div style="padding:12px 20px;border-top:1px solid #C5E3ED;text-align:center;font-size:11px;color:#6A8A96;flex-shrink:0">MEMs v1.1 — งานศูนย์เครื่องมือแพทย์ โรงพยาบาลพหลพลพยุหเสนา</div>
   </div>
 </div>
-<script src="site-footer.js?v=20261016-footer-1"></script>
-<script src="receipt-mascot.js?v=20261027-1"></script>
-<script src="mascot.js?v=20261027-loop-1"></script>
-<script src="equipment-lifecycle.js?v=20261024-er-high-flow"></script>
+<script src="site-footer.js?v=1.1"></script>
+<script src="receipt-mascot.js?v=20261117-office-1"></script>
+<script src="mascot.js?v=20261117-office-1"></script>
+<script src="equipment-lifecycle.js?v=20261204-save-feedback-1"></script>
+<script>
+  // The shared lifecycle script moves the fixed action out of the form.
+  // Return it to the form only while the portrait kiosk layout is active.
+  (() => {
+    const kiosk = window.matchMedia('screen and (orientation: portrait) and (min-width: 650px) and (min-height: 900px)');
+    const bar = document.querySelector('.submit-bar');
+    const anchor = document.querySelector('.mems-borrow-submit-spacer');
+    const place = () => {
+      if (kiosk.matches) anchor.after(bar);
+      else if (bar.parentElement !== document.body) document.body.append(bar);
+    };
+    kiosk.addEventListener('change', place);
+    place();
+  })();
+</script>
+<script>
+  (() => {
+    const refresh = document.getElementById('memsKioskRefresh');
+    const status = document.getElementById('memsKioskRefreshStatus');
+    const submit = document.getElementById('submitBtn');
+    refresh.addEventListener('click', () => {
+      if (refresh.disabled || submit.disabled) return;
+      refresh.disabled = true;
+      submit.disabled = true;
+      status.hidden = false;
+      window.setTimeout(() => window.location.reload(), 350);
+    });
+  })();
+</script>
+<script src="mems-controls.js?v=20261117-office-1"></script>
 </body>
 </html>

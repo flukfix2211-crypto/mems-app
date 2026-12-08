@@ -367,11 +367,60 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 </style>
   <link rel="stylesheet" href="professional.css">
   <link rel="stylesheet" href="mems-ui.css?v=20261104-centered-popups-1">
-  <link rel="stylesheet" href="site-footer.css?v=20261016-footer-1">
+  <link rel="stylesheet" href="site-footer.css?v=20261117-bars-1">
   <link rel="stylesheet" href="dashboard-office.css?v=20261006-prepare-counts-1">
-  <link rel="stylesheet" href="equipment-status.css?v=20261108-machine-history-1">
-  <link rel="stylesheet" href="mems-auth-theme.css?v=20260923-app-2">
+  <link rel="stylesheet" href="equipment-status.css?v=20261203-photos-1">
+  <link rel="stylesheet" href="mems-auth-theme.css?v=20261117-office-1">
 <link rel="stylesheet" href="unkeyed-statistics.css?v=20261104-dropdown-1">
+<link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
+<style>
+  #homeAssetSummary .dash-ready-count-visual { font: inherit; color: inherit; }
+  #homeAssetSummary .dash-ready-count-visual.is-changed {
+    color: #075763;
+    background: #d5f5e9;
+    border-radius: .2em;
+    box-shadow: 0 0 0 .16em #d5f5e9;
+  }
+  #homeAlertBody .dash-shortage-link { font: inherit; text-align: start; min-width: 0; }
+  #homeAlertBody .dash-shortage-link > span { display: block; overflow-wrap: anywhere; }
+  #homeAlertBody .dash-shortage-link:focus-visible { outline: 3px solid #075763; outline-offset: 2px; }
+  #homeAlertBody .dash-shortage-action { display: block; margin-top: 7px; color: #075763; font-size: 12px; font-weight: 700; }
+  @media (prefers-reduced-motion: reduce) {
+    #homeAlertBody .dash-shortage-link { transition: none; }
+    #homeAlertBody .dash-shortage-link:hover { transform: none; }
+  }
+  #homeAssetSummary .dash-ready-count-accessible {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>
+<style>
+  #viewHome .dash-summary.is-initial-loading .dash-stat-value strong {
+    display: inline-block;
+    min-width: 2.25ch;
+    border-radius: 6px;
+    color: transparent !important;
+    background: #dce7ec;
+  }
+  #dashAvailSkeleton { display: grid; gap: 11px; padding: 10px 0 14px; }
+  #dashAvailSkeleton[hidden], #dashRetry[hidden] { display: none !important; }
+  #dashAvailSkeleton span {
+    display: block;
+    width: 100%;
+    height: 14px;
+    border-radius: 6px;
+    background: #dce7ec;
+  }
+  #dashAvailSkeleton span:first-child { width: 42%; }
+  #dashAvailSkeleton span:last-child { width: 72%; }
+  #dashRetry { min-height: 44px; margin: 4px 0 12px; }
+</style>
 </head>
 <body class="mems-dashboard">
 
@@ -396,7 +445,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <div class="main">
 
   <!-- HOME VIEW: NAV CARDS -->
-  <div id="viewHome" class="view active"><div class="dash-page-heading"><div><div class="dash-eyebrow">MEDICAL EQUIPMENT MANAGEMENT</div><h2>ภาพรวมเครื่องมือแพทย์</h2><p>ติดตามสถานะเครื่องมือและการยืม–คืนระหว่างหน่วยงาน</p></div><button id="dashRefresh" class="dash-refresh" onclick="loadAll()" type="button">↻ อัปเดตข้อมูล</button></div><section class="dash-summary" aria-label="สรุปการใช้งาน"><article class="dash-stat"><div class="dash-stat-label">อยู่ระหว่างยืม</div><div class="dash-stat-value"><strong id="dash-borrowed">—</strong><span>เครื่อง</span></div><small>สถานะล่าสุดในระบบ</small></article><article class="dash-stat"><div class="dash-stat-label">หน่วยงานที่ยืม</div><div class="dash-stat-value"><strong id="dash-wards">—</strong><span>หน่วยงาน</span></div><small>มีเครื่องมืออยู่ระหว่างยืม</small></article><article class="dash-stat"><div class="dash-stat-label">รายการยืมวันนี้</div><div class="dash-stat-value"><strong id="dash-borrow">—</strong><span>รายการ</span></div><small>รายการที่บันทึกในวันนี้</small></article><article class="dash-stat"><div class="dash-stat-label">รายการคืนวันนี้</div><div class="dash-stat-value"><strong id="dash-return">—</strong><span>รายการ</span></div><small>รายการที่บันทึกในวันนี้</small></article></section><div id="dashLoadNote" class="dash-load-note" role="status">กำลังโหลดข้อมูล…</div>
+  <div id="viewHome" class="view active"><div class="dash-page-heading"><div><div class="dash-eyebrow">MEDICAL EQUIPMENT MANAGEMENT</div><h2>ภาพรวมเครื่องมือแพทย์</h2><p>ติดตามสถานะเครื่องมือและการยืม–คืนระหว่างหน่วยงาน</p></div><button id="dashRefresh" class="dash-refresh" onclick="loadAll()" type="button">↻ อัปเดตข้อมูล</button></div><section id="dashSummary" class="dash-summary is-initial-loading" aria-label="สรุปการใช้งาน" aria-busy="true"><article class="dash-stat"><div class="dash-stat-label">อยู่ระหว่างยืม</div><div class="dash-stat-value"><strong id="dash-borrowed">—</strong><span>เครื่อง</span></div><small>สถานะล่าสุดในระบบ</small></article><article class="dash-stat"><div class="dash-stat-label">หน่วยงานที่ยืม</div><div class="dash-stat-value"><strong id="dash-wards">—</strong><span>หน่วยงาน</span></div><small>มีเครื่องมืออยู่ระหว่างยืม</small></article><article class="dash-stat"><div class="dash-stat-label">รายการยืมวันนี้</div><div class="dash-stat-value"><strong id="dash-borrow">—</strong><span>รายการ</span></div><small>รายการที่บันทึกในวันนี้</small></article><article class="dash-stat"><div class="dash-stat-label">รายการคืนวันนี้</div><div class="dash-stat-value"><strong id="dash-return">—</strong><span>รายการ</span></div><small>รายการที่บันทึกในวันนี้</small></article></section><div id="dashLoadNote" class="dash-load-note" role="status">กำลังโหลดข้อมูล…</div><button id="dashRetry" type="button" class="dash-refresh" onclick="loadAll()" hidden>ลองใหม่</button>
     <div id="homeAlertBanner" class="alert-banner" style="display:none">
       <div class="card-head"><svg class="mems-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0v6l2 3H4l2-3zM10 21h4"/></svg> แจ้งเตือน<div class="alert-filter" id="homeAlertFilter" role="tablist" aria-label="เลือกหัวข้อแจ้งเตือน"></div></div>
       <div class="card-body" id="homeAlertBody"></div>
@@ -405,8 +454,9 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     <div class="card dash-avail" style="margin-bottom:16px">
       <div class="card-head"><svg class="mems-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v13H4zM8 21h8m-4-4v4"/></svg> ความพร้อมใช้แยกประเภทเครื่อง</div>
       <div class="card-body">
-        <div class="dash-asset-summary" id="homeAssetSummary"></div>
-        <div class="dash-avail-list" id="homeAvailList"><div class="dash-avail-empty">กำลังโหลด…</div></div>
+        <div class="dash-asset-summary" id="homeAssetSummary" aria-busy="true"></div>
+        <div id="dashAvailSkeleton" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div class="dash-avail-list" id="homeAvailList" aria-busy="true"></div>
         <div class="dash-avail-legend"><span><i class="seg-avail"></i>พร้อมใช้</span><span><i class="seg-borrowed"></i>ยืมอยู่</span><span><i class="seg-repair"></i>ชำรุด / ส่งซ่อม</span><span><i class="seg-pending"></i>รอเลขครุภัณฑ์</span></div>
         <details class="dash-repair-list" id="homeRepairList" hidden><summary></summary><div class="dash-repair-items"></div></details>
       </div>
@@ -573,7 +623,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     </div>
   </div>
 
-  <!-- EQUIPMENT STATUS VIEW (C2 / High Flow / Brid เขียว) -->
+  <!-- EQUIPMENT STATUS VIEW — all registered equipment types -->
   <div id="viewEquipStatus" class="view">
     <div class="view-header">
       <button class="btn-view-back" onclick="showView('home')">← กลับ</button>
@@ -604,7 +654,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
       </div>
     </div>
 
-    <!-- HIGH FLOW / BRID SUB-VIEW -->
+    <!-- OTHER REGISTRY TYPES SUB-VIEW -->
     <div id="eqStatusEquip2" style="display:none">
       <div id="equip2Summary" class="eq-status-summary"></div>
       <div class="card">
@@ -626,7 +676,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     <div class="card">
       <div class="card-body">
         <div class="search-row">
-          <input type="text" id="searchToolInput" placeholder="ค้นหาชื่อเครื่อง หรือหมายเลข เช่น C2, Infusion Pump, 15…" oninput="renderSearchToolResults()" autocomplete="off">
+          <input type="text" id="searchToolInput" placeholder="เช่น High Flow 15, C2 No.27 หรือ HF 59" oninput="renderSearchToolResults()" autocomplete="off">
         </div>
         <div id="searchToolCount" style="font-size:12px;color:var(--muted);margin:8px 0"></div>
         <div id="searchToolBody"></div>
@@ -640,6 +690,24 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
       <button class="btn-view-back" onclick="showView('home')">← กลับ</button>
       <div class="view-title"><svg class="mems-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18H5zM8 7h8M8 11h8M8 15h5"/></svg> รายการทั้งหมด</div>
     </div>
+
+  <details class="unkeyed-dashboard unkeyed-dropdown" id="returnReceiptHistory" ontoggle="if(this.open) loadReturnReceiptHistory()">
+    <summary>ประวัติการตรวจรับคืนเครื่อง <span class="unkeyed-chevron" aria-hidden="true">▸</span></summary>
+    <div class="unkeyed-dropdown-body">
+      <div class="unkeyed-controls"><button type="button" id="receiptHistoryRefresh" onclick="loadReturnReceiptHistory()">รีเฟรชประวัติ</button></div>
+      <p id="receiptHistoryStatus" role="status"></p>
+      <div class="unkeyed-scroll" id="receiptHistoryTable" hidden>
+        <table aria-label="ประวัติการตรวจรับคืนเครื่อง">
+          <thead><tr><th scope="col">เวลาตรวจรับ</th><th scope="col">เครื่อง</th><th scope="col">หน่วยงาน</th><th scope="col">ผู้ตรวจรับ</th><th scope="col">เวลาแจ้งคืน</th><th scope="col">ผู้แจ้งคืน</th></tr></thead>
+          <tbody id="receiptHistoryRows"></tbody>
+        </table>
+      </div>
+      <div class="unkeyed-controls">
+        <button type="button" id="receiptHistoryPrevious" onclick="loadReturnReceiptHistory(receiptHistoryPage - 1)" disabled>ก่อนหน้า</button>
+        <button type="button" id="receiptHistoryNext" onclick="loadReturnReceiptHistory(receiptHistoryPage + 1)" disabled>ถัดไป</button>
+      </div>
+    </div>
+  </details>
 
   <details class="unkeyed-dashboard unkeyed-dropdown" id="unkeyedStatisticsCard" ontoggle="if(this.open) memsLoadUnkeyedStatistics()">
     <summary id="unkeyedTitle">สถิติหน่วยงานไม่คีย์ยืม–คืนเครื่อง <span class="unkeyed-chevron" aria-hidden="true">▸</span></summary>
@@ -988,10 +1056,13 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <script src="vendor/supabase.js"></script>
 <script src="vendor/jspdf.umd.min.js"></script>
 <script src="vendor/jspdf.plugin.autotable.min.js"></script>
-<script src="supabase-client.js?v=20261104-pediatric-returns-1"></script>
-<script src="auth.js"></script>
-<script src="unkeyed-statistics.js?v=20261104-print-1"></script>
-<script src="equipment-status.js?v=20261108-machine-history-1"></script>
+<script src="equipment-search.js?v=20261203-1"></script>
+<script src="mems-save-feedback.js?v=4"></script><script src="supabase-client.js?v=20261117-return-checks-2"></script>
+<script src="auth.js?v=20261118-staff-defaults"></script>
+<script src="unkeyed-statistics.js?v=20261203-search-return-1"></script>
+<script src="equipment-photos.js?v=20261023-1"></script>
+<script src="round-high-flow.js?v=20261203-1"></script>
+<script src="equipment-status.js?v=20261203-photos-1"></script>
 <script src="reports.js?v=20261104-print-1"></script>
 <script>
 /* ============================================================ RECORD MAPPING (borrow_records -> shape เดิมจาก GAS getRecords()) ============================================================ */
@@ -1044,7 +1115,7 @@ function showView(name) {
     if (button.dataset.dashView === name) button.setAttribute('aria-current', 'page');
     else button.removeAttribute('aria-current');
   });
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior: window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches ? 'instant' : 'smooth' });
   if (name === 'ward')    initWardView();
   if (name === 'round')   populateRoundFilters();
   if (name === 'kpi')     startKpiView();
@@ -1075,10 +1146,8 @@ function renderSearchToolResults() {
     return;
   }
 
-  const matches = equipStatus
-    .filter(e => e.equipment)
-    .filter(e => String(e.equipment).toLowerCase().includes(q) || String(e.number || '').toLowerCase().includes(q))
-    .sort((a, b) => String(a.equipment).localeCompare(String(b.equipment), 'th') || String(a.number || '').localeCompare(String(b.number || '')));
+  const matches = memsSearchEquipment(equipStatus.filter(e => e.equipment), q,
+    e => ({ equipment: e.equipment, number: e.number, text: [e.ward, e.borrowedBy] }));
 
   countEl.textContent = 'พบ ' + matches.length + ' รายการ';
   if (!matches.length) {
@@ -1150,7 +1219,7 @@ async function changeWorkloadStaff(select, day, shift) {
   const overridden = data.staffOverrides[day] && Object.prototype.hasOwnProperty.call(data.staffOverrides[day], shift);
   const previous = overridden ? data.staffOverrides[day][shift] : 'auto';
   select.disabled = true;
-  const save = saveWorkloadStaffAssignment(data.month, day, shift, value === 'auto' ? null : value);
+  const save = memsWithSaveFeedback(() => saveWorkloadStaffAssignment(data.month, day, shift, value === 'auto' ? null : value));
   wklPendingSaves.add(save);
   document.getElementById('wklPdfBtn').disabled = true;
   try {
@@ -1334,11 +1403,8 @@ function renderPrepareHistoryTable() {
   const body = document.getElementById('prepHistBody');
   const cnt = document.getElementById('prepHistCount');
   const query = String(document.getElementById('prepHistSearch')?.value || '').trim().toLocaleLowerCase('th-TH');
-  const terms = query.split(/\s+/).filter(Boolean);
-  const items = prepareHistoryItems.filter(item => {
-    const text = `${item.equipment || ''} ${item.number ?? ''}`.toLocaleLowerCase('th-TH');
-    return terms.every(term => text.includes(term));
-  });
+  const search = memsCreateEquipmentSearch(query);
+  const items = prepareHistoryItems.filter(item => search.matches({ equipment: item.equipment, number: item.number }));
   if (cnt) cnt.textContent = query
     ? 'พบ ' + items.length + ' จากทั้งหมด ' + prepareHistoryItems.length + ' รายการ'
     : 'ทั้งหมด ' + items.length + ' รายการ';
@@ -1656,20 +1722,50 @@ window.addEventListener('DOMContentLoaded', async () => {
   }
 });
 
-async function loadAll() {
-  const refresh = document.getElementById('dashRefresh');
+let dashboardHasSnapshot = false;
+let dashboardLoadVersion = 0;
+
+function setDashboardLoadState(state) {
+  const loading = state === 'loading';
+  const failed = state === 'error';
+  const initialLoading = loading && !dashboardHasSnapshot;
+  const summary = document.getElementById('dashSummary');
+  const availability = document.getElementById('homeAvailList');
   const note = document.getElementById('dashLoadNote');
+
+  summary.classList.toggle('is-initial-loading', initialLoading);
+  [summary, availability, document.getElementById('homeAssetSummary')].forEach(element =>
+    element.setAttribute('aria-busy', String(loading)));
+  document.getElementById('dashAvailSkeleton').hidden = !initialLoading;
+  document.getElementById('dashRetry').hidden = !failed;
+  note.dataset.error = String(failed);
+  note.textContent = loading
+    ? (dashboardHasSnapshot ? 'กำลังอัปเดตข้อมูล…' : 'กำลังโหลดข้อมูล…')
+    : failed
+      ? (dashboardHasSnapshot ? 'อัปเดตไม่สำเร็จ กำลังแสดงข้อมูลจากครั้งล่าสุด' : 'โหลดข้อมูลไม่สำเร็จ กดลองใหม่ได้เลย')
+      : '';
+
+  if (!dashboardHasSnapshot) {
+    if (initialLoading) availability.textContent = '';
+    if (failed) availability.innerHTML = '<div class="dash-avail-empty">ยังแสดงความพร้อมใช้ไม่ได้</div>';
+  }
+}
+
+async function loadAll() {
+  const version = ++dashboardLoadVersion;
+  const refresh = document.getElementById('dashRefresh');
   refresh.disabled = true;
-  note.textContent = 'กำลังอัปเดตข้อมูล…';
-  note.dataset.error = 'false';
+  setDashboardLoadState('loading');
   try {
-    const [records, equipment, assets] = await Promise.all([
+    const [records, equipment, assets, round] = await Promise.all([
       fetchRecords(),
       fetchEquipmentStatus(),
       // โหลดเป็นชุด — ทะเบียนเกิน 1,000 แถวจะถูกตัดเงียบๆ ถ้าโหลดครั้งเดียว
-      fetchAllPages(() => supabase.from('assets').select('no, type, status').order('id')).catch(() => []),
+      fetchAllPages(() => supabase.from('assets').select('no, type, status').order('id')),
       fetchRoundC2().catch(err => { console.warn('Round Ventilator โหลดไม่สำเร็จ', err); return null; })
-    ]).then(([rec, eq, ast, round]) => { roundC2 = round; return [rec, eq, ast]; });
+    ]);
+    if (version !== dashboardLoadVersion) return;
+    roundC2 = round;
     allRecords  = records;
     assetRows   = assets;
     equipStatus = filterDashboardEquipmentStatus(equipment, assets);
@@ -1682,16 +1778,17 @@ async function loadAll() {
       renderBorrowMonthlySummary();
       renderPrepareHistory();
     }
-    note.textContent = '';
+    dashboardHasSnapshot = true;
+    setDashboardLoadState('ready');
     document.getElementById('lastUpdated').textContent =
       'อัพเดต ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
     initDashboardRealtime();
   } catch (err) {
+    if (version !== dashboardLoadVersion) return;
     console.error(err);
-    note.textContent = 'โหลดข้อมูลไม่สำเร็จ กรุณากดอัปเดตข้อมูลเพื่อลองอีกครั้ง';
-    note.dataset.error = 'true';
+    setDashboardLoadState('error');
   } finally {
-    refresh.disabled = false;
+    if (version === dashboardLoadVersion) refresh.disabled = false;
   }
 }
 
@@ -1836,10 +1933,11 @@ function computeTypeAvailability() {
     const status = a.status || 'ใช้งานได้';
     if (isAssetHiddenFromDashboard(status)) return;
     const k = typeKey(a.type);
-    const t = byType[k] || (byType[k] = { equipment: a.type, total: 0, borrowed: 0, repair: 0, pending: 0, broken: 0, sendRepair: 0, sold: 0, available: 0, repairUnits: [] });
+    const t = byType[k] || (byType[k] = { equipment: a.type, total: 0, borrowed: 0, repair: 0, pending: 0, broken: 0, sendRepair: 0, sold: 0, returnPending: 0, available: 0, repairUnits: [] });
     if (status === 'จำหน่าย') { t.sold++; return; }
     t.total++;
     if (status === ASSET_STATUS_WAITING_FOR_NUMBER) { t.pending++; return; }
+    if (equipStatus.some(e => e.isReturnPending && typeKey(e.equipment) === k && normalizeMachineNo(e.number) === normalizeMachineNo(a.no))) { t.returnPending++; return; }
     if (!REPAIR_STATUSES.includes(status)) return;
     if (borrowedByType[k] && borrowedByType[k].has(normalizeMachineNo(a.no))) return;
     t.repair++;
@@ -1849,12 +1947,35 @@ function computeTypeAvailability() {
 
   return Object.entries(byType).map(([k, t]) => {
     t.borrowed = Math.min(borrowedByType[k] ? borrowedByType[k].size : 0, t.total - t.repair - t.pending);
-    t.available = Math.max(0, t.total - t.borrowed - t.repair - t.pending);
+    t.available = Math.max(0, t.total - t.borrowed - t.repair - t.pending - t.returnPending);
     return t;
   }).sort((a, b) => b.total - a.total || a.equipment.localeCompare(b.equipment, 'th'));
 }
 
 // HOME: ความพร้อมใช้แยกประเภท + สรุปสถานะครุภัณฑ์ (ชำรุด/ส่งซ่อม)
+let homeReadyTickerPlayed = false;
+let homeLastReadyCount = null;
+
+function animateHomeReadyCount(node, target, format) {
+  if (!node || homeReadyTickerPlayed) return;
+  homeReadyTickerPlayed = true;
+  if (target <= 0 || document.hidden || window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches) return;
+
+  const from = Math.max(0, target - Math.max(3, Math.ceil(target * 0.18)));
+  const duration = 420;
+  let startedAt;
+  node.textContent = format(from);
+  const draw = (time) => {
+    if (!node.isConnected) return;
+    startedAt ??= time;
+    const progress = Math.min(1, (time - startedAt) / duration);
+    const value = progress === 1 ? target : Math.round(from + (target - from) * (1 - (1 - progress) ** 3));
+    node.textContent = format(value);
+    if (progress < 1) window.requestAnimationFrame(draw);
+  };
+  window.requestAnimationFrame(draw);
+}
+
 function renderHomeAvailability() {
   const list = document.getElementById('homeAvailList');
   const summary = document.getElementById('homeAssetSummary');
@@ -1862,6 +1983,7 @@ function renderHomeAvailability() {
   if (!list || !summary || !repairBox) return;
   const types = computeTypeAvailability();
   if (!types.length) {
+    homeLastReadyCount = 0;
     summary.innerHTML = '';
     list.innerHTML = '<div class="dash-avail-empty">ยังไม่มีข้อมูลทะเบียนครุภัณฑ์ (เพิ่มได้ที่หน้าจัดการครุภัณฑ์)</div>';
     repairBox.hidden = true;
@@ -1869,14 +1991,26 @@ function renderHomeAvailability() {
   }
 
   const sum = key => types.reduce((n, t) => n + t[key], 0);
+  const ready = sum('available');
+  const formatCount = value => value.toLocaleString('th-TH');
+  const readyText = formatCount(ready);
   const chip = (cls, label, value) => `<div class="dash-asset-chip ${cls}"><span>${label}</span><strong>${value.toLocaleString('th-TH')}</strong></div>`;
   summary.innerHTML =
     chip('is-total', 'ครุภัณฑ์ทั้งหมด', sum('total')) +
-    chip('is-avail', 'พร้อมใช้', sum('available')) +
+    `<div class="dash-asset-chip is-avail"><span>พร้อมใช้</span><strong><span class="dash-ready-count-visual" aria-hidden="true">${readyText}</span><span class="dash-ready-count-accessible">${readyText}</span></strong></div>` +
     chip('is-borrowed', 'ยืมอยู่', sum('borrowed')) +
     chip('is-broken', 'ชำรุด', sum('broken')) +
     chip('is-repair', 'ส่งซ่อม', sum('sendRepair')) +
-    chip('is-pending', 'รอเลขครุภัณฑ์', sum('pending'));
+    chip('is-pending', 'รอเลขครุภัณฑ์', sum('pending')) +
+    chip('is-pending', 'รอตรวจรับคืน', sum('returnPending'));
+  const readyNode = summary.querySelector('.dash-ready-count-visual');
+  if (!homeReadyTickerPlayed) {
+    animateHomeReadyCount(readyNode, ready, formatCount);
+  } else if (readyNode && homeLastReadyCount !== null && homeLastReadyCount !== ready && currentView === 'home' && !document.hidden) {
+    readyNode.classList.add('is-changed');
+    window.setTimeout(() => readyNode.classList.remove('is-changed'), 850);
+  }
+  homeLastReadyCount = ready;
 
   const pct = (n, t) => t ? (n / t * 100).toFixed(2) + '%' : '0%';
   list.innerHTML = types.map(t => {
@@ -1888,7 +2022,7 @@ function renderHomeAvailability() {
         <span class="seg-avail" style="width:${pct(t.available, t.total)}"></span><span class="seg-borrowed" style="width:${pct(t.borrowed, t.total)}"></span><span class="seg-repair" style="width:${pct(t.repair, t.total)}"></span><span class="seg-pending" style="width:${pct(t.pending, t.total)}"></span>
       </div>
       <div class="dash-avail-count"><strong>${t.available}</strong>/${t.total} พร้อมใช้</div>
-      <div class="dash-avail-detail">ยืมอยู่ ${t.borrowed}${t.repair ? ' · ซ่อม ' + t.repair : ''}${t.pending ? ' · รอเลข ' + t.pending : ''}</div>
+      <div class="dash-avail-detail">ยืมอยู่ ${t.borrowed}${t.repair ? ' · ซ่อม ' + t.repair : ''}${t.pending ? ' · รอเลข ' + t.pending : ''}${t.returnPending ? ' · รอตรวจรับคืน ' + t.returnPending : ''}</div>
     </div>`;
   }).join('');
 
@@ -1962,11 +2096,21 @@ function roundMachineNo(raw) {
 // ดึงราวด์ C2 ย้อนหลัง 60 วัน → { latestRoundDate, activeSince, byNumber: { "25": {ward, bed, dueISO, dueRaw, roundDate, recordedAt} } }
 async function fetchRoundC2() {
   const since = isoAddDays(bkkDateStr(new Date()), -60);
-  const url = `${ROUND_SUPABASE_URL}/rest/v1/ventilator_rounds?select=recorded_at,round_date,ward,vent_type,machine_no,due_change_date,bed`
-    + `&round_date=gte.${since}&order=recorded_at.asc&limit=5000`;
-  const res = await fetch(url, { headers: { apikey: ROUND_SUPABASE_KEY, Authorization: 'Bearer ' + ROUND_SUPABASE_KEY } });
-  if (!res.ok) throw new Error('HTTP ' + res.status);
-  const rows = await res.json();
+  const url = `${ROUND_SUPABASE_URL}/rest/v1/ventilator_rounds?select=id,recorded_at,round_date,ward,vent_type,machine_no,due_change_date,bed`
+    + `&round_date=gte.${since}&order=recorded_at.asc,id.asc&limit=1000`;
+  const rows = [];
+  for (let offset = 0; ; offset += 1000) {
+    if (offset >= 20000) throw new Error('ข้อมูลราวด์เกินขอบเขตที่อ่านได้');
+    const res = await fetch(url + '&offset=' + offset, {
+      headers: { apikey: ROUND_SUPABASE_KEY, Authorization: 'Bearer ' + ROUND_SUPABASE_KEY },
+      signal: AbortSignal.timeout(15000)
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const page = await res.json();
+    if (!Array.isArray(page)) throw new Error('ข้อมูลราวด์ไม่ถูกต้อง');
+    rows.push(...page);
+    if (page.length < 1000) break;
+  }
   let latestRoundDate = null;
   const wardLatest = {};
   const byNumber = {};
@@ -1991,7 +2135,8 @@ async function fetchRoundC2() {
   Object.values(byNumber).forEach(r => {
     r.active = !!activeSince && r.roundDate >= activeSince && r.roundDate === wardLatest[roundWardKey(r.ward)];
   });
-  return { latestRoundDate, activeSince, byNumber, wardLatest };
+  const highFlowByNumber = Object.fromEntries(memsHighFlowRoundObservations(rows).map(row => [row.number, row]));
+  return { latestRoundDate, activeSince, byNumber, wardLatest, highFlowByNumber };
 }
 
 // รวมโค้ดคำนวณ alert ไว้จุดเดียว ใช้ทั้ง Home banner และ KPI Display slide
@@ -2107,7 +2252,29 @@ function circuitWhen(c) {
   return `เปลี่ยน ${thaiWeekdayName(c.changeISO)} ${thaiDateShort(c.changeISO)}`;
 }
 
+function renderHomeShortageCard(summary, knownKeys) {
+  const key = memsTypeKey(summary.equipment);
+  const known = knownKeys.has(key);
+  const tag = known ? 'button' : 'div';
+  const attrs = known ? ` type="button" data-shortage-key="${escHtml(key)}" aria-controls="viewEquipStatus"` : '';
+  return `
+      <${tag} class="equip-card ${summary.available <= 0 ? 'empty' : 'warn'}${known ? ' clickable dash-shortage-link' : ''}"${attrs}>
+        <span class="equip-name" style="display:block">${summary.available <= 0 ? '🔴 เครื่องหมด' : '⚠️ ใกล้หมด'}</span>
+        <span class="equip-num" style="display:block;font-size:16px">${escHtml(summary.equipment)}</span>
+        <span class="equip-who" style="display:block">เหลือว่าง ${summary.available} · ยืมอยู่ ${summary.borrowed}${summary.repair ? ' · ซ่อม ' + summary.repair : ''} · ทั้งหมด ${summary.total} เครื่อง</span>
+        ${known ? '<span class="dash-shortage-action">ดูสถานะเครื่อง →</span>' : ''}
+      </${tag}>`;
+}
+
+function openHomeShortageType(key) {
+  if (!registryEquipmentTypes(assetRows).some(tab => tab.key === key)) return;
+  eqStatusCurrentTab = key;
+  showView('equipStatus');
+  document.querySelector('#eqStatusTabs button[aria-pressed="true"]')?.focus();
+}
+
 function alertCardsHTML(a) {
+  const knownKeys = new Set(registryEquipmentTypes(assetRows).map(tab => tab.key));
   return {
     circuit: a.circuit.map(c => `
       <div class="equip-card ${c.diff < 0 ? 'borrowed' : 'warn'} clickable" onclick="openCircuitModal('${jsq(c.number)}','${jsq(c.ward)}',${c.days})" title="กดเพื่อบันทึกการเปลี่ยน Circuit">
@@ -2137,12 +2304,7 @@ function alertCardsHTML(a) {
         <div class="equip-ward">📍 ราวด์: ${n.roundWard || '—'}${n.bed ? ' · เตียง ' + n.bed : ''}</div>
         <div class="equip-who">พบในราวด์ ${thaiDateShort(n.roundDate)} แต่ MEMs ไม่มีรายการยืมค้าง — ควรบันทึกยืม</div>
       </div>`).join(''),
-    shortage: a.shortage.map(s => `
-      <div class="equip-card ${s.available <= 0 ? 'empty' : 'warn'}">
-        <div class="equip-name">${s.available <= 0 ? '🔴 เครื่องหมด' : '⚠️ ใกล้หมด'}</div>
-        <div class="equip-num" style="font-size:16px">${s.equipment}</div>
-        <div class="equip-who">เหลือว่าง ${s.available} · ยืมอยู่ ${s.borrowed}${s.repair ? ' · ซ่อม ' + s.repair : ''} · ทั้งหมด ${s.total} เครื่อง</div>
-      </div>`).join('')
+    shortage: a.shortage.map(s => renderHomeShortageCard(s, knownKeys)).join('')
   };
 }
 
@@ -2174,6 +2336,9 @@ function renderAlertBanner() {
   body.innerHTML = (cards
     ? `<div class="equip-grid">${cards}</div>`
     : `<div class="alert-empty">ไม่มีรายการในหัวข้อนี้</div>`) + source;
+  body.querySelectorAll('button[data-shortage-key]').forEach(button => {
+    button.onclick = () => openHomeShortageType(button.dataset.shortageKey);
+  });
 }
 
 // ── C2 CIRCUIT CHANGE MODAL ─────────────────────────────────
@@ -2198,7 +2363,7 @@ function openCircuitModal(number, ward, days, equip = 'C2') {
   _circuitCtx = { number, ward, days: borrowedDays, equip };
   document.getElementById('circuitInfo').innerHTML =
     `<strong>${equip} No.${number}</strong><br><span style="font-weight:500;color:var(--muted);font-size:12px">📍 ${ward || '—'} · ยืมมาแล้ว ${borrowedDays} วัน</span>${lastCircuit}`;
-  document.getElementById('circuitStaffName').value = '';
+  memsDefaultStaffInput(document.getElementById('circuitStaffName'));
   const dateInput = document.getElementById('circuitDate');
   dateInput.max = bkkDateStr(new Date()); // เลือกวันที่ในอนาคตไม่ได้
   // ห้ามเลือกวันที่ก่อนวันยืม/เปลี่ยน Circuit ครั้งล่าสุด — ระบบถือรายการที่มีเวลาล่าสุดเป็นสถานะปัจจุบันเสมอ
@@ -2219,12 +2384,11 @@ function closeCircuitModal() {
   _circuitCtx = null;
 }
 
-// รีเฟรชกริดสถานะเครื่องมือ (C2 / High Flow / Brid เขียว) หลังบันทึกรายการ ถ้ากำลังเปิดหน้านี้อยู่
+// รีเฟรชกริดสถานะเครื่องมือตามทะเบียน หลังบันทึกรายการ ถ้ากำลังเปิดหน้านี้อยู่
 // (loadAll() อัปเดตแค่ equipStatus/allRecords ในตัวแปร แต่ไม่รีเฟรชกริดนี้ให้เอง)
 function refreshEqStatusViewIfActive() {
   if (currentView !== 'equipStatus') return;
-  if (eqStatusCurrentTab === 'c2') renderC2Dashboard();
-  else renderEquip2Dashboard();
+  initEqStatusView();
 }
 
 async function submitCircuitChange() {
@@ -2249,7 +2413,7 @@ async function submitCircuitChange() {
   btn.disabled = true; btn.textContent = '⏳ กำลังบันทึก...';
 
   try {
-    await saveBorrowRecord({
+    await memsWithSaveFeedback(() => saveBorrowRecord({
       action: '🔧 ครบกำหนดเปลี่ยน Circuit',
       shift: detectShiftTH(),
       equipment: _circuitCtx.equip,
@@ -2258,7 +2422,7 @@ async function submitCircuitChange() {
       name: name,
       note: `บันทึกเปลี่ยน Circuit (ยืมมาแล้ว ${_circuitCtx.days} วัน) เริ่มนับใหม่อีก ${OVERDUE_C2_DAYS} วัน`,
       timestamp: changeTimestamp.toISOString()
-    });
+    }));
     closeCircuitModal();
     await loadAll();
     if (currentView === 'kpi') renderKpiAlerts();
@@ -2294,7 +2458,7 @@ function openToolTransferModal(equip, number, fromWard) {
   const sel = document.getElementById('toolTransferWardSel');
   sel.innerHTML = '<option value="">— เลือกวอร์ดปลายทาง —</option>' +
     WARDS_ALL.filter(w => w !== fromWard).map(w => `<option>${w}</option>`).join('');
-  document.getElementById('toolTransferStaffName').value = '';
+  memsDefaultStaffInput(document.getElementById('toolTransferStaffName'));
   document.getElementById('toolTransferModal').style.display = 'flex';
 }
 
@@ -2315,7 +2479,7 @@ async function submitToolTransfer() {
   btn.disabled = true; btn.textContent = '⏳ กำลังบันทึก...';
 
   try {
-    await saveBorrowRecord({
+    await memsWithSaveFeedback(() => saveBorrowRecord({
       action: '🔁 ย้ายวอร์ด',
       shift: detectShiftTH(),
       equipment: _toolTransferCtx.equip,
@@ -2324,7 +2488,7 @@ async function submitToolTransfer() {
       name: name,
       note: 'ย้ายจาก ' + (_toolTransferCtx.fromWard || '—'),
       timestamp: new Date().toISOString()
-    });
+    }));
     closeToolTransferModal();
     await loadAll();
     if (currentView === 'search') renderSearchToolResults();
@@ -2343,7 +2507,7 @@ function openToolReturnModal(equip, number, ward) {
   _toolReturnCtx = { equip, number, ward };
   document.getElementById('toolReturnInfo').innerHTML =
     `<strong>${equip} No.${number}</strong><br><span style="font-weight:500;color:var(--muted);font-size:12px">📍 ${ward || '—'}</span>`;
-  document.getElementById('toolReturnStaffName').value = '';
+  memsDefaultStaffInput(document.getElementById('toolReturnStaffName'));
   document.getElementById('toolReturnModal').style.display = 'flex';
 }
 
@@ -2361,7 +2525,7 @@ async function submitToolReturn() {
   btn.disabled = true; btn.textContent = '⏳ กำลังบันทึก...';
 
   try {
-    await saveBorrowRecord({
+    await memsWithSaveFeedback(() => saveBorrowRecord({
       action: '🟥 คืน',
       shift: detectShiftTH(),
       equipment: _toolReturnCtx.equip,
@@ -2369,7 +2533,7 @@ async function submitToolReturn() {
       ward: _toolReturnCtx.ward,
       name: name,
       timestamp: new Date().toISOString()
-    });
+    }));
     closeToolReturnModal();
     await loadAll();
     if (currentView === 'search') renderSearchToolResults();
@@ -2405,6 +2569,55 @@ function applyFilters() {
   currentPage = 0;
   populateYearSelect();
   if (currentView !== 'home') showView(currentView);
+}
+
+let receiptHistoryPage = 0;
+const receiptHistoryPageSize = 25;
+const receiptHistoryDate = new Intl.DateTimeFormat('th-TH', {
+  timeZone: 'Asia/Bangkok', dateStyle: 'medium', timeStyle: 'short'
+});
+
+async function loadReturnReceiptHistory(page = 0) {
+  const refresh = document.getElementById('receiptHistoryRefresh');
+  if (!MEMS_USER || refresh.disabled || page < 0) return;
+  const status = document.getElementById('receiptHistoryStatus');
+  const table = document.getElementById('receiptHistoryTable');
+  const body = document.getElementById('receiptHistoryRows');
+  const previous = document.getElementById('receiptHistoryPrevious');
+  const next = document.getElementById('receiptHistoryNext');
+  refresh.disabled = previous.disabled = next.disabled = true;
+  table.hidden = true;
+  status.textContent = 'กำลังโหลดประวัติการตรวจรับ…';
+  try {
+    const offset = page * receiptHistoryPageSize;
+    const { data, error } = await supabase.from('equipment_return_checks')
+      .select('confirmed_at,confirmed_by,record:borrow_records!return_id(equipment_name,equipment_number,ward,staff_name,recorded_at)')
+      .not('confirmed_at', 'is', null)
+      .order('confirmed_at', { ascending: false })
+      .order('return_id', { ascending: false })
+      .range(offset, offset + receiptHistoryPageSize);
+    if (error) throw error;
+    receiptHistoryPage = page;
+    body.replaceChildren();
+    for (const { confirmed_at, confirmed_by, record } of data.slice(0, receiptHistoryPageSize)) {
+      const row = body.insertRow();
+      const machine = [record?.equipment_name, record?.equipment_number && 'No.' + record.equipment_number].filter(Boolean).join(' ');
+      const values = [
+        receiptHistoryDate.format(new Date(confirmed_at)), machine, record?.ward, confirmed_by,
+        record?.recorded_at && receiptHistoryDate.format(new Date(record.recorded_at)), record?.staff_name
+      ];
+      for (const value of values) row.insertCell().textContent = value || '—';
+    }
+    table.hidden = !body.rows.length;
+    status.textContent = body.rows.length ? 'หน้า ' + (page + 1) : 'ไม่พบรายการตรวจรับในหน้านี้';
+    previous.disabled = page === 0;
+    next.disabled = data.length <= receiptHistoryPageSize;
+  } catch (error) {
+    console.error('โหลดประวัติการตรวจรับไม่สำเร็จ', error);
+    status.textContent = 'โหลดประวัติการตรวจรับไม่สำเร็จ กรุณากดรีเฟรชประวัติ';
+  } finally {
+    refresh.disabled = false;
+  }
 }
 
 function onSearch() { currentPage = 0; renderTable(); }
@@ -2551,7 +2764,11 @@ function classifyAction(action) {
 function renderTable() {
   const q = document.getElementById('searchInput').value.trim().toLowerCase();
   let rows = filteredRecords;
-  if (q) rows = rows.filter(r => Object.values(r).some(v => String(v).toLowerCase().includes(q)));
+  if (q) {
+    const search = memsCreateEquipmentSearch(q);
+    rows = rows.filter(r => search.matches({ equipment: r['ชื่อเครื่อง'], number: r['หมายเลขเครื่อง'],
+      text: [r['ตึก/Ward'], r['ชื่อผู้ยืม'], r['ประเภท (ยืม/คืน)'], r['เวร'], r['หมายเหตุ']] }));
+  }
   const total = rows.length;
   const start = currentPage * PAGE_SIZE;
   const paged = rows.slice(start, start + PAGE_SIZE);
@@ -2688,7 +2905,7 @@ async function saveEdit() {
       update.record_date = dateStr;
       update.recorded_at = newRecordedAt.toISOString();
     }
-    const { error } = await supabase.from('borrow_records').update(update).eq('id', editRowIndex);
+    const { error } = await memsWithSaveFeedback(() => supabase.from('borrow_records').update(update).eq('id', editRowIndex));
     if (error) throw error;
 
     closeEditModal();
@@ -2918,19 +3135,20 @@ async function confirmDeleteRound(rowIndex, label) {
 }
 
 /* ============================================================ C2 STATUS (ใช้ร่วมกันระหว่าง #eqStatusC2 และ KPI Display) ============================================================ */
-function classifyC2Status(assetStatus, isBorrowed) {
+function classifyC2Status(assetStatus, isBorrowed, isReturnPending) {
   if (assetStatus === 'จำหน่าย') return 'sold';
   if (assetStatus === 'ส่งซ่อม' || assetStatus === 'ชำรุด') return 'repair';
   if (assetStatus === ASSET_STATUS_WAITING_FOR_NUMBER) return 'pending';
   if (isBorrowed) return 'borrowed';
+  if (isReturnPending) return 'returnPending';
   return 'avail';
 }
 
 function computeC2Summary(units, assetMap) {
-  const counts = { avail: 0, borrowed: 0, repair: 0, pending: 0, sold: 0 };
+  const counts = { avail: 0, borrowed: 0, repair: 0, pending: 0, sold: 0, returnPending: 0 };
   const items = units.filter(u => !isAssetHiddenFromDashboard(assetMap[String(u.number)])).map(u => {
     const assetStatus = assetMap[String(u.number)] || 'ใช้งานได้';
-    const status = classifyC2Status(assetStatus, u.isBorrowed);
+    const status = classifyC2Status(assetStatus, u.isBorrowed, u.isReturnPending);
     counts[status]++;
     return { ...u, assetStatus, status };
   });
@@ -2943,23 +3161,17 @@ async function renderC2Dashboard() {
   msg.textContent = 'กำลังโหลด…';
   grid.innerHTML  = '';
   try {
-    const [units, assetRows] = await Promise.all([
-      fetchC2Status(),
-      supabase.from('assets').select('no, status').eq('type', 'C2').then(r => r.data || []).catch(() => [])
-    ]);
-    msg.textContent = '';
-    const assetMap = {};
-    assetRows.forEach(a => { const k = normalizeMachineNo(a.no); if (k) assetMap[k] = a.status || 'ใช้งานได้'; });
-    window._c2AssetMap = assetMap;
+    const { items, counts } = registryEquipmentStatus(assetRows, equipStatus, 'C2');
+    msg.textContent = items.length ? '' : 'ยังไม่มีเครื่อง C2 ที่แสดงสถานะได้ในทะเบียน';
+    window._c2AssetMap = Object.fromEntries(items.filter(item => item.number).map(item => [item.number, item.assetStatus]));
 
-    const { items, counts } = computeC2Summary(units, assetMap);
     renderEquipmentStatusGrid(grid, items, 'C2', u => {
       const days = getBorrowedDays('C2', u.number, u.lastUpdate);
       openCircuitModal(String(u.number), u.ward || '', days);
     });
     document.getElementById('c2DashSummary').innerHTML = equipmentStatusSummary(counts);
     document.getElementById('navEqStatusDesc').textContent =
-      `C2 — พร้อมใช้ ${counts.avail} · ยืมอยู่ ${counts.borrowed} · ซ่อม ${counts.repair} · รอเลข ${counts.pending} · จำหน่าย ${counts.sold}`;
+      `C2 — พร้อมใช้ ${counts.avail} · ยืมอยู่ ${counts.borrowed} · ซ่อม ${counts.repair} · รอเลข ${counts.pending} · รอตรวจรับคืน ${counts.returnPending} · จำหน่าย ${counts.sold}`;
 
     renderC2CircuitDue(items);
   } catch (e) {
@@ -3010,92 +3222,58 @@ function renderC2CircuitDue(items) {
   }).join('');
 }
 
-/* ============================================================ EQUIPMENT STATUS TABS (C2 / High Flow / Brid เขียว — เลือกดูเป็นบล็อคในการ์ดเดียว) ============================================================ */
-const EQSTATUS_TABS = [
-  { key: 'c2', label: 'C2' },
-  { key: 'High Flow', label: 'High Flow' },
-  { key: 'Brid เขียว', label: 'Brid เขียว' }
-];
-let eqStatusCurrentTab = EQSTATUS_TABS[0].key;
-let equip2CurrentType = 'High Flow';
+/* Equipment status tabs follow the registry, including newly added equipment types. */
+let eqStatusCurrentTab = 'c2';
+let equip2CurrentType = '';
 
 function initEqStatusView() {
-  renderEqStatusTabs();
+  const tabs = registryEquipmentTypes(assetRows);
+  if (!tabs.some(tab => tab.key === eqStatusCurrentTab)) eqStatusCurrentTab = tabs[0]?.key || '';
   selectEqStatusTab(eqStatusCurrentTab);
 }
 
 function renderEqStatusTabs() {
-  document.getElementById('eqStatusTabs').innerHTML = EQSTATUS_TABS.map(t =>
-    `<button class="eq2-tab${t.key === eqStatusCurrentTab ? ' active' : ''}" onclick="selectEqStatusTab('${t.key.replace(/'/g, "\\'")}')">${t.label}</button>`
-  ).join('');
+  const container = document.getElementById('eqStatusTabs');
+  const tabs = registryEquipmentTypes(assetRows);
+  container.replaceChildren(...tabs.map(tab => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'eq2-tab' + (tab.key === eqStatusCurrentTab ? ' active' : '');
+    button.textContent = tab.label;
+    button.setAttribute('aria-pressed', String(tab.key === eqStatusCurrentTab));
+    button.onclick = () => selectEqStatusTab(tab.key);
+    return button;
+  }));
+  if (!tabs.length) container.textContent = 'ยังไม่มีประเภทเครื่องมือในทะเบียน';
 }
 
 function selectEqStatusTab(key) {
-  eqStatusCurrentTab = key;
+  const tabs = registryEquipmentTypes(assetRows);
+  const selected = tabs.find(tab => tab.key === key) || tabs[0];
+  eqStatusCurrentTab = selected?.key || '';
   renderEqStatusTabs();
-  const isC2 = key === 'c2';
-  document.getElementById('eqStatusC2').style.display = isC2 ? '' : 'none';
-  document.getElementById('eqStatusEquip2').style.display = isC2 ? 'none' : '';
-  if (isC2) {
+  const isC2 = eqStatusCurrentTab === 'c2';
+  document.getElementById('eqStatusC2').style.display = selected && isC2 ? '' : 'none';
+  document.getElementById('eqStatusEquip2').style.display = selected && !isC2 ? '' : 'none';
+  if (!selected) {
+    document.getElementById('navEqStatusDesc').textContent = 'ยังไม่มีเครื่องมือในทะเบียน';
+  } else if (isC2) {
     renderC2Dashboard();
   } else {
-    equip2CurrentType = key;
+    equip2CurrentType = selected.label;
     renderEquip2Dashboard();
   }
 }
 
-async function renderEquip2Dashboard() {
-  const msg  = document.getElementById('equip2Msg');
-  const grid = document.getElementById('equip2Grid');
-  const summary = document.getElementById('equip2Summary');
+function renderEquip2Dashboard() {
   const type = equip2CurrentType;
-  msg.textContent = 'กำลังโหลด…';
-  grid.innerHTML = '';
-  summary.innerHTML = '';
-  try {
-    const { data, error } = await supabase.from('assets').select('no, status').eq('type', type);
-    if (error) throw error;
-    const rows = (data || []).filter(a => !isAssetHiddenFromDashboard(a.status));
-    if (!rows.length) {
-      msg.textContent = `ยังไม่มีรายการเครื่อง ${type} ในระบบ (เพิ่มได้ที่หน้าจัดการครุภัณฑ์)`;
-      return;
-    }
-    msg.textContent = '';
-
-    const borrowedMap = {};
-    equipStatus.forEach(e => {
-      if (e.equipment === type && e.isBorrowed) borrowedMap[normalizeMachineNo(e.number)] = e;
-    });
-
-    const units = rows
-      .filter(a => normalizeMachineNo(a.no))
-      .map(a => {
-        const b = borrowedMap[normalizeMachineNo(a.no)];
-        return {
-          number: normalizeMachineNo(a.no),
-          assetStatus: a.status || 'ใช้งานได้',
-          isBorrowed: !!b,
-          ward: b ? b.ward : '',
-          borrowedBy: b ? b.borrowedBy : ''
-        };
-      });
-    const order = sortMachineNumbers(units.map(u => u.number));
-    units.sort((a, b) => order.indexOf(a.number) - order.indexOf(b.number));
-
-    const finalCounts = { avail: 0, borrowed: 0, repair: 0, pending: 0, sold: 0 };
-    const finalItems = units.map(u => {
-      const status = classifyC2Status(u.assetStatus, u.isBorrowed);
-      finalCounts[status]++;
-      return { ...u, status };
-    });
-
-    renderEquipmentStatusGrid(grid, finalItems, type);
-    summary.innerHTML = equipmentStatusSummary(finalCounts);
-    document.getElementById('navEqStatusDesc').textContent =
-      `${type} — พร้อมใช้ ${finalCounts.avail} · ยืมอยู่ ${finalCounts.borrowed} · ซ่อม ${finalCounts.repair} · รอเลข ${finalCounts.pending} · จำหน่าย ${finalCounts.sold}`;
-  } catch (e) {
-    msg.textContent = '⚠️ โหลดไม่ได้';
-  }
+  const { items: registryItems, counts } = registryEquipmentStatus(assetRows, equipStatus, type);
+  const items = registryItems.map(item => registryRoundBorrowingLocation(item, type, allRecords, roundC2?.highFlowByNumber));
+  document.getElementById('equip2Msg').textContent = items.length ? '' : `ยังไม่มีเครื่อง ${type} ที่แสดงสถานะได้ในทะเบียน`;
+  renderEquipmentStatusGrid(document.getElementById('equip2Grid'), items, type);
+  document.getElementById('equip2Summary').innerHTML = equipmentStatusSummary(counts);
+  document.getElementById('navEqStatusDesc').textContent =
+    `${type} — พร้อมใช้ ${counts.avail} · ยืมอยู่ ${counts.borrowed} · ซ่อม ${counts.repair} · รอเลข ${counts.pending} · รอตรวจรับคืน ${counts.returnPending} · จำหน่าย ${counts.sold}`;
 }
 
 // รายการยืม/คืน (รวมย้ายวอร์ด) — ตรงกับเงื่อนไขใน trigger ฐานข้อมูล borrow_records_backdate_guard
@@ -3751,12 +3929,13 @@ showView = function(name) {
         </div>
       </div>
     </div>
-    <div style="padding:12px 20px;border-top:1px solid #C5E3ED;text-align:center;font-size:11px;color:#6A8A96;flex-shrink:0">MEMs v1.0 — งานศูนย์เครื่องมือแพทย์ โรงพยาบาลพหลพลพยุหเสนา</div>
+    <div style="padding:12px 20px;border-top:1px solid #C5E3ED;text-align:center;font-size:11px;color:#6A8A96;flex-shrink:0">MEMs v1.1 — งานศูนย์เครื่องมือแพทย์ โรงพยาบาลพหลพลพยุหเสนา</div>
   </div>
 </div>
 
-<script src="site-footer.js?v=20261016-footer-1"></script>
-<script src="mascot.js?v=20261027-loop-1"></script>
+<script src="site-footer.js?v=1.1"></script>
+<script src="mascot.js?v=20261117-office-1"></script>
+<script src="mems-controls.js?v=20261117-office-1"></script>
 </body>
 </html>
 

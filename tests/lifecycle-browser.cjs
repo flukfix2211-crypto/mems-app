@@ -70,6 +70,8 @@ const fakeClient = `window.supabase={createClient(){return {auth:{getSession:asy
         "utf8",
       ),
     );
+    await db.query(fs.readFileSync(path.join(root,
+      "supabase/migrations/20261119044628_asset_qr_by_equipment_number.sql"), "utf8"));
     for (const type of types)
       await db.query("insert into assets(type,no)values($1,1)", [type]);
     await db.query(
@@ -78,6 +80,10 @@ const fakeClient = `window.supabase={createClient(){return {auth:{getSession:asy
     // Dedicated recommendation fixtures: enough machines to verify the 15-item cap.
     await db.query("insert into assets(type,no) select 'Priority test',generate_series(1,20)");
     await db.query("set session_replication_role=replica");
+    // These recommendation types require evidence that the machine was returned.
+    await db.query(`insert into borrow_records(record_date,record_time,equipment_name,equipment_number,ward,staff_name,action,recorded_at)
+      select current_date,localtime,type,'1','ER','test','คืน',now()-interval '1 day'
+      from (values ('C2'),('High Flow'),('Brid เขียว')) t(type)`);
     await db.query(`insert into borrow_records(record_date,record_time,equipment_name,equipment_number,ward,staff_name,action,recorded_at)
       select current_date,localtime, 'Priority test',n::text,'ER','test','คืน',now()-n*interval '1 day'
       from generate_series(1,18) n`);
@@ -96,7 +102,12 @@ const fakeClient = `window.supabase={createClient(){return {auth:{getSession:asy
         const q = JSON.parse(body);
         try {
           let data;
-          if (q.rpc) {
+          if (q.rpc === "mems_resolve_asset_qr") {
+            data = (await db.query(
+              "select * from public.mems_resolve_asset_qr($1,$2,$3)",
+              [q.args.p_legacy_id, q.args.p_type, q.args.p_no],
+            )).rows;
+          } else if (q.rpc) {
             data = (
               await db.query(
                 "select public.mems_equipment_batch($1,$2::jsonb) result",

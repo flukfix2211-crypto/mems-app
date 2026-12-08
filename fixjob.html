@@ -69,9 +69,10 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 }
 </style>
   <link rel="stylesheet" href="mems-ui.css?v=20261104-centered-popups-1">
-  <link rel="stylesheet" href="site-footer.css?v=20261016-footer-1">
-  <link rel="stylesheet" href="mems-auth-theme.css?v=20260923-app-2">
+  <link rel="stylesheet" href="site-footer.css?v=20261117-bars-1">
+  <link rel="stylesheet" href="mems-auth-theme.css?v=20261117-office-1">
   <link rel="stylesheet" href="operations-office.css?v=20260923-ops-2">
+<link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
 </head>
 <body class="mems-operation mems-fixjob">
 
@@ -185,8 +186,8 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <div id="toast"></div>
 
 <script src="vendor/supabase.js"></script>
-<script src="supabase-client.js?v=20261104-pediatric-returns-1"></script>
-<script src="auth.js"></script>
+<script src="mems-save-feedback.js?v=4"></script><script src="supabase-client.js?v=20261117-return-checks-1"></script>
+<script src="auth.js?v=20261118-staff-defaults"></script>
 <script>
   const WARDS = ['ER','อายุรกรรมหญิง (M.ญ)','EENT','ศัลยกรรมหญิง','ศัลยกรรมกระดูก','ศัลยกรรมชาย',
     'อายุรกรรมชาย (M.ช)','Semi ICU','ICU 100 ปี','กจ.3','กจ.2','TM','เด็กล่าง','PICU','เด็กบน',
@@ -294,7 +295,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     document.getElementById('otherTopic').value = '';
     document.getElementById('otherTopicWrap').style.display = 'none';
     document.getElementById('detailText').value = '';
-    document.getElementById('staffSel').value = '';
+    memsSelectStaffName(document.getElementById('staffSel'));
     document.getElementById('staffOther').value = '';
     document.getElementById('staffOtherWrap').style.display = 'none';
     selectedPhotos = [];
@@ -328,15 +329,17 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     btn.disabled = true; btn.textContent = 'กำลังบันทึก…';
 
     try {
-      const photoUrls = await uploadFixJobPhotos(selectedPhotos);
-      const now = new Date();
-      const { error } = await supabase.from('fixjob_records').insert({
-        record_date: bkkDateStr(now),
-        record_time: bkkTimeStr(now),
-        ward, topic, detail, solution: '',
-        staff: staffName + ' เจ้าหน้าที่ศูนย์เครื่องมือแพทย์',
-        photo_urls: photoUrls,
-        recorded_at: now.toISOString()
+      const { error } = await memsWithSaveFeedback(async () => {
+        const photoUrls = await uploadFixJobPhotos(selectedPhotos);
+        const now = new Date();
+        return supabase.from('fixjob_records').insert({
+          record_date: bkkDateStr(now),
+          record_time: bkkTimeStr(now),
+          ward, topic, detail, solution: '',
+          staff: staffName + ' เจ้าหน้าที่ศูนย์เครื่องมือแพทย์',
+          photo_urls: photoUrls,
+          recorded_at: now.toISOString()
+        });
       });
       if (error) throw error;
       toast('✅ บันทึกการแก้ไข "' + topic + '" ที่ ' + ward + ' แล้ว');
@@ -350,10 +353,15 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 
   window.addEventListener('DOMContentLoaded', async () => {
     const profile = await memsGuard('fixjob');
-    if (profile) loadTopics();
+    if (profile) {
+      memsSelectStaffName(document.getElementById('staffSel'));
+      onStaffChange();
+      loadTopics();
+    }
   });
 </script>
-<script src="site-footer.js?v=20261016-footer-1"></script>
-<script src="mascot.js?v=20261027-loop-1"></script>
+<script src="site-footer.js?v=1.1"></script>
+<script src="mascot.js?v=20261117-office-1"></script>
+<script src="mems-controls.js?v=20261117-office-1"></script>
 </body>
 </html>

@@ -51,11 +51,12 @@
     .mode-btn.active { border-color: var(--a); background: var(--al); color: var(--a); box-shadow: 0 0 0 1px var(--a); }
     .mode-btn#modeDeliver.active { border-color: #1A7B4A; background: #E6F5EC; color: #14612D; box-shadow: 0 0 0 1px #1A7B4A; }
 
-    .camera-qr-card { border:2px solid #B8DDE4; background:linear-gradient(135deg,#F7FCFD,#EAF7F9); }
-    .camera-qr-row { display:flex;align-items:center;justify-content:space-between;gap:14px; }
-    .camera-qr-title { font-size:16px;font-weight:800;color:var(--txt);margin-bottom:3px; }
-    .camera-qr-desc { font-size:12px;line-height:1.5;color:var(--muted); }
-    .camera-open-btn { flex:0 0 auto;padding:12px 16px;border:0;border-radius:12px;background:var(--a);color:#fff;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer;box-shadow:0 3px 12px rgba(10,100,120,.22); }
+    .content > .prepare-qr-entry { grid-column: 1 / -1; margin-bottom: 12px; }
+    .prepare-qr-open { display:flex; align-items:center; justify-content:center; gap:12px; width:min(100%, 360px); min-height:58px; padding:12px 16px; border:2px solid transparent; border-radius:8px; background:#0a6478; color:#fff; font-family:inherit; font-size:17px; font-weight:800; cursor:pointer; }
+    .prepare-qr-open:hover { background:#084f60; }
+    .prepare-qr-open:focus-visible { outline:3px solid #0a6478; outline-offset:3px; }
+    .prepare-qr-open svg { flex:none; width:24px; height:24px; }
+    @media (max-width: 600px) { .prepare-qr-open { width:100%; } }
     .qr-camera-modal { display:none;position:fixed;inset:0;z-index:10020;align-items:center;justify-content:center;padding:18px;background:rgba(9,28,35,.72);backdrop-filter:blur(5px); }
     .qr-camera-modal.show { display:flex; }
     .qr-camera-box { width:min(100%,460px);max-height:calc(100vh - 36px);overflow-y:auto;border-radius:22px;background:#fff;box-shadow:0 24px 70px rgba(0,0,0,.32); }
@@ -155,10 +156,13 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 }
 </style>
   <link rel="stylesheet" href="mems-ui.css?v=20261104-centered-popups-1">
-  <link rel="stylesheet" href="site-footer.css?v=20261016-footer-1">
-  <link rel="stylesheet" href="mems-auth-theme.css?v=20260923-app-2">
+  <link rel="stylesheet" href="site-footer.css?v=20261117-bars-1">
+  <link rel="stylesheet" href="mems-auth-theme.css?v=20261117-office-1">
   <link rel="stylesheet" href="operations-office.css?v=20260923-ops-2">
-<link rel="stylesheet" href="equipment-lifecycle.css?v=20261104-return-dialog-1">
+<link rel="stylesheet" href="equipment-lifecycle.css?v=20261117-return-checks-2">
+<link rel="stylesheet" href="return-checks-batch.css?v=20261117-1">
+<link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
+<link rel="stylesheet" href="prepare-borrowed-search.css?v=20261203-2">
 </head>
 <body class="mems-operation mems-prepare">
 
@@ -202,6 +206,15 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 </header>
 
 <div class="content">
+  <div class="prepare-qr-entry" id="prepareQrCameraCard" style="display:none">
+    <button type="button" class="prepare-qr-open" onclick="openPrepareQrCamera()" aria-haspopup="dialog" aria-controls="prepareQrCameraModal">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <path d="M3 3h6v6H3zM15 3h6v6h-6zM3 15h6v6H3zM15 12v3h6v6h-6v-3h-3m9-6h-3m-6-3v3H3m6-6H6m12 0h-1M6 18h1"/>
+      </svg>
+      สแกน QR เตรียมเครื่อง
+    </button>
+    <div id="prepareQrSelection" class="prepare-qr-selection" aria-live="polite"></div>
+  </div>
   <!-- วันเปลี่ยนเซ็ต -->
   <div class="card set-date-card" role="status" aria-live="polite">
     <div class="set-date-icon" aria-hidden="true">🗓️</div>
@@ -216,8 +229,28 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     </div>
   </div>
 
+  <section class="card return-check-card" aria-labelledby="returnChecksTitle">
+    <div class="return-check-heading"><div><h2 id="returnChecksTitle">ตรวจและยืนยันการคืนเครื่อง <span id="returnChecksCount"></span></h2>
+    <p>หน่วยงานแจ้งคืนแล้ว รอเจ้าหน้าที่ตรวจว่ารับเครื่องจริง ก่อนนำไปเตรียมพร้อมใช้</p></div>
+    <button type="button" class="btn-back" id="refreshReturnChecks">รีเฟรชรายการ</button></div>
+    <div id="returnChecksList" aria-live="polite">กำลังโหลดรายการรอตรวจรับ…</div>
+  </section>
+
+  <details class="card" id="borrowedSearch">
+    <summary>⌕ ค้นหาเครื่องที่ยืมอยู่</summary>
+    <p class="borrowed-search-help">ค้นหาเครื่องที่หน่วยงานยังไม่ได้กดคืน โดยชื่อเครื่อง หมายเลข หรือหน่วยงาน</p>
+    <div class="borrowed-search-controls">
+      <label for="borrowedSearchInput">ค้นหาเครื่อง
+        <input class="field" type="search" id="borrowedSearchInput" placeholder="เช่น High Flow 59 หรือ ER" autocomplete="off" aria-controls="borrowedSearchResults">
+      </label>
+      <button type="button" id="borrowedSearchRefresh">รีเฟรช</button>
+    </div>
+    <div id="borrowedSearchFeedback" role="status" aria-live="polite"></div>
+    <ul id="borrowedSearchResults" aria-label="เครื่องที่ยังมีสถานะยืม"></ul>
+  </details>
+
   <!-- โหมดการเตรียม -->
-  <div class="card">
+  <div class="card prepare-mode-card">
     <div class="sec-label"><span class="req-dot"></span>รูปแบบการเตรียม</div>
     <div class="mode-toggle">
       <button class="mode-btn active" id="modePrepare" onclick="setMode('prepare')">
@@ -231,19 +264,8 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     </div>
   </div>
 
-  <div class="card camera-qr-card" id="prepareQrCameraCard" style="display:none">
-    <div class="camera-qr-row">
-      <div>
-        <div class="camera-qr-title">สแกน QR ที่ตัวเครื่อง</div>
-        <div class="camera-qr-desc">ใช้กล้องเลือกประเภทและหมายเลขเครื่องให้อัตโนมัติ</div>
-      </div>
-      <button type="button" class="camera-open-btn" onclick="openPrepareQrCamera()">📷 เปิดกล้อง</button>
-    </div>
-    <div id="prepareQrSelection" class="prepare-qr-selection" aria-live="polite"></div>
-  </div>
-
   <!-- ประเภทเครื่อง -->
-  <div class="card">
+  <div class="card prepare-types-card">
     <div class="sec-label"><span class="req-dot"></span>ประเภทเครื่อง</div>
     <div class="equip-grid" id="equipGrid"></div>
   </div>
@@ -271,7 +293,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
   </div>
 
   <!-- หมายเลข -->
-  <div class="card">
+  <div class="card prepare-number-card">
     <div class="sec-label"><span class="req-dot"></span><span id="numbersLabelText">หมายเลขเครื่อง</span></div>
     <div class="number-list" id="numberInputs">
       <div class="number-row">
@@ -319,11 +341,20 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 
   <button class="save-btn" id="saveBtn" onclick="savePrepare()">💾 บันทึกการเตรียม</button>
 
+  <details class="card" id="siriPrepareSettings" hidden>
+    <summary>เชื่อม Siri สำหรับเตรียมเครื่อง</summary>
+    <p>สร้างรหัสสำหรับ iPhone เครื่องนี้ รหัสใช้เตรียมเครื่องได้ 90 วัน และการสร้างรหัสใหม่จะยกเลิกรหัสเดิม</p>
+    <button type="button" id="siriPrepareCreate">สร้างรหัสและคัดลอกการตั้งค่า</button>
+    <button type="button" id="siriPrepareRevoke">ยกเลิกรหัส Siri</button>
+    <p id="siriPrepareStatus" role="status" aria-live="polite"></p>
+    <textarea class="field" id="siriPrepareConfig" aria-label="การตั้งค่าคำสั่งลัด Siri" readonly hidden></textarea>
+  </details>
+
   <!-- รายการที่เตรียมไว้ -->
   <div class="card" style="margin-top:16px">
     <div class="sec-label" style="justify-content:space-between">
-      <span>📋 รายการที่เตรียมไว้</span>
-      <span style="cursor:pointer;color:var(--a)" onclick="loadList()">🔄 รีเฟรช</span>
+      <span>รายการที่เตรียมไว้</span>
+      <button class="prepared-refresh" type="button" onclick="loadList()">🔄 รีเฟรช</button>
     </div>
     <div id="listBody"><div class="empty">กำลังโหลด...</div></div>
   </div>
@@ -359,7 +390,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     <button class="reason-btn" onclick="doCancel('หน่วยงานยกเลิกไม่เอาเครื่องแล้ว')">1. หน่วยงานยกเลิกไม่เอาเครื่องแล้ว</button>
     <button class="reason-btn" onclick="doCancel('หน่วยงานไม่มารับเครื่อง')">2. หน่วยงานไม่มารับเครื่อง</button>
     <button class="reason-btn" onclick="doCancel('ผู้เตรียมบันทึกผิดพลาด')">3. ผู้เตรียมบันทึกผิดพลาด</button>
-    <button class="reason-btn" onclick="doCancel('หน่วยงานนำเครื่องไปไม่คีย์ยืมเครื่อง')">4. หน่วยงานนำเครื่องไปไม่คีย์ยืมเครื่อง</button>
+    <button class="reason-btn" onclick="doCancel('หน่วยงานนำเครื่องไปไม่คีย์ยืมเครื่อง')">4. หน่วยงานนำเครื่องไปไม่คีย์ยืมเครื่อง (บันทึกยืมอัตโนมัติ)</button>
     <button class="reason-btn" style="border:none;background:none;color:var(--muted);font-weight:600;margin-top:4px" onclick="closeCancelModal()">ปิด</button>
   </div>
 </div>
@@ -367,8 +398,9 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <div id="toast"></div>
 
 <script src="vendor/supabase.js"></script>
-<script src="supabase-client.js?v=20261104-shared-wards-1"></script>
-<script src="auth.js"></script>
+<script src="equipment-search.js?v=20261203-1"></script>
+<script src="mems-save-feedback.js?v=4"></script><script src="supabase-client.js?v=20261119-qr-number"></script>
+<script src="auth.js?v=20261118-staff-defaults"></script>
 <script>
   const ASSET_LABEL_EQUIPS = new Set(['Defibrillator', 'เครื่องมืออื่นๆ']);
   const WARDS = [...MEMS_WARDS, 'อื่นๆ โปรดระบุชื่อตึก'];
@@ -622,7 +654,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
       items.forEach(it => { (byWard[it.ward] = byWard[it.ward] || []).push(it); });
       let html = '';
       Object.keys(byWard).sort().forEach(w => {
-        html += `<div class="group-ward">📍 ${memsEscapeHtml(w)}</div>`;
+        html += `<div class="group-ward">${memsEscapeHtml(w)}</div>`;
         byWard[w].forEach(it => {
           const when = (it.date || '') + (it.time ? ' ' + it.time : '');
           html += `<div class="prep-item">
@@ -650,31 +682,49 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     const rowIndex = cancelRowIndex;
     closeCancelModal();
     if (!rowIndex) return;
+    const autoBorrow = reason === 'หน่วยงานนำเครื่องไปไม่คีย์ยืมเครื่อง';
     try {
-      const { error } = await supabase.from('prepare_records')
-        .update({ status: 'ยกเลิก: ' + reason })
-        .eq('id', rowIndex).eq('status', 'เตรียม').select('id').single();
-      if (error) throw error;
-      toast('🗑️ ยกเลิกแล้ว (' + reason + ')');
+      if (autoBorrow) {
+        const { data, error } = await memsWithSaveFeedback(() => supabase.rpc('mems_borrow_unrecorded_preparation', { preparation_id: rowIndex }));
+        if (error) throw error;
+        notifyTelegram({ type: 'borrow_return', record: data });
+        toast('✅ บันทึกยืมอัตโนมัติแล้ว');
+      } else {
+        const { error } = await supabase.from('prepare_records')
+          .update({ status: 'ยกเลิก: ' + reason })
+          .eq('id', rowIndex).eq('status', 'เตรียม').select('id').single();
+        if (error) throw error;
+        toast('🗑️ ยกเลิกแล้ว (' + reason + ')');
+      }
       setTimeout(loadList, 800);
       if (selectedEquip) loadReadyEquipmentRecommendations(selectedEquip);
-    } catch (e) { toast('❌ ยกเลิกไม่สำเร็จ'); }
+    } catch (e) {
+      toast(autoBorrow ? '❌ บันทึกยืมอัตโนมัติไม่สำเร็จ: ' + (e.message || e) : '❌ ยกเลิกไม่สำเร็จ');
+    }
   }
 
   window.addEventListener('DOMContentLoaded', async () => {
     renderSetChangeDate();
     const profile = await memsGuard('prepare');
     if (profile) {
+      memsSelectStaffName(document.getElementById('preparedBySel'));
+      onByChange();
+      if (typeof memsInitSiriPrepare === "function") memsInitSiriPrepare();
+      await memsInitEquipmentLifecycle();
       if (typeof memsInitPrepareQrCamera === 'function') await memsInitPrepareQrCamera();
       loadList();
     }
   });
 </script>
-<script src="https://cdn.jsdelivr.net/npm/qr-scanner@1.4.2/qr-scanner.umd.min.js"></script>
-<script src="prepare-qr.js?v=20261104-unreturned-1"></script>
-<script src="site-footer.js?v=20261016-footer-1"></script>
-<script src="mascot.js?v=20261027-loop-1"></script>
+<script src="https://cdn.jsdelivr.net/npm/qr-scanner@1.4.2/qr-scanner.legacy.min.js"></script>
+<script src="prepare-siri.js?v=20261123"></script>
+<script src="prepare-qr.js?v=20261119-prepare-qr-camera"></script>
+<script src="site-footer.js?v=1.1"></script>
+<script src="mascot.js?v=20261117-office-1"></script>
 <script src="equipment-photos.js?v=20261023-1"></script>
-<script src="equipment-lifecycle.js?v=20261104-return-dialog-1"></script>
+<script src="equipment-lifecycle.js?v=20261204-save-feedback-1"></script>
+<script src="mems-controls.js?v=20261117-office-1"></script>
+<script src="return-checks-batch.js?v=20261204-save-feedback-1"></script>
+<script src="prepare-borrowed-search.js?v=20261204-save-feedback-1"></script>
 </body>
 </html>

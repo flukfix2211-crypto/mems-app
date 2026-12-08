@@ -3,6 +3,9 @@
   "private": true,
   "scripts": {
     "test": "node --test tests/*.test.js",
+    "test:search:browser": "node tests/equipment-search-browser.cjs",
+    "test:returns:browser": "node tests/return-checks-browser.cjs",
+    "test:responsive:browser": "node tests/responsive-controls-browser.cjs",
     "test:browser": "node tests/lifecycle-browser.cjs",
     "test:mascot:browser": "node --test tests/mascot-browser.cjs",
     "test:pm:browser": "node tests/pm-native-browser.cjs"
