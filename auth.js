@@ -177,6 +177,17 @@ async function memsGuard(requiredPermission) {
   MEMS_USER = profile;
   memsHideOverlays();
   memsRenderUserBadge(profile);
+  // Optional decoration only, after authorization. Never wait on it to open the page.
+  const page = location.pathname.split('/').pop();
+  if (['prepare.html','dashboard.html','assets.html','round.html','fixjob.html',
+       'pm-reports.html','calibration.html','settings.html','admin_report.html',
+       'c2-statistics.html','memstag.html'].includes(page) &&
+      !document.getElementById('mems-workspace-christmas-script')) {
+    const decoration = document.createElement('script');
+    decoration.id = 'mems-workspace-christmas-script';
+    decoration.src = 'mems-workspace-christmas.js?v=1';
+    document.head.append(decoration);
+  }
   return profile;
 }
 
