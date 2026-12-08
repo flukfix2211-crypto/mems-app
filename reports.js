@@ -384,11 +384,11 @@ async function computeWorkloadCalendar(monthLabel) {
     staffByDay[day][shift][name] = (staffByDay[day][shift][name] || 0) + 1;
   }
 
-  const [{ data: borrowRows }, { data: prepRows }, { data: fixRows }] = await Promise.all([
-    supabase.from('borrow_records').select('action, equipment_name, staff_name, note, recorded_at, shift')
-      .gte('record_date', monthStart).lt('record_date', monthEndExclusive),
-    supabase.from('prepare_records').select('equipment_type, prepared_by, status, recorded_at')
-      .gte('record_date', monthStart).lt('record_date', monthEndExclusive),
+  const [borrowRows, prepRows, { data: fixRows }] = await Promise.all([
+    fetchAllPages(() => supabase.from('borrow_records').select('action, equipment_name, staff_name, note, recorded_at, shift')
+      .gte('record_date', monthStart).lt('record_date', monthEndExclusive).order('recorded_at').order('id')),
+    fetchAllPages(() => supabase.from('prepare_records').select('equipment_type, prepared_by, status, recorded_at')
+      .gte('record_date', monthStart).lt('record_date', monthEndExclusive).order('recorded_at').order('id')),
     supabase.from('fixjob_records').select('recorded_at')
       .gte('record_date', monthStart).lt('record_date', monthEndExclusive)
   ]);
@@ -408,6 +408,7 @@ async function computeWorkloadCalendar(monthLabel) {
   });
 
   (prepRows || []).forEach(r => {
+    if (rptIsOpeningPreparation(r)) return;
     if (String(r.status || '').indexOf('ยกเลิก') === 0) return;
     const ts = new Date(r.recorded_at);
     if (isNaN(ts)) return;
@@ -537,23 +538,48 @@ async function exportWorkloadCalendarPDF(d) {
 }
 
 /* ============================================================ MONTHLY REPORT (เทียบเท่า generateMonthlyReport()) ============================================================ */
+// This exact import put existing ward holdings into the live loan lifecycle.
+const RPT_OPENING_INFUSION_NOTE = 'ยอดยืมค้างตั้งต้นเครื่องสำรองประจำวอร์ด [MEMs-20261208-INFUSION-OPENING]';
+const RPT_OPENING_INFUSION_BORROWER = 'ระบบ MEMs (ยอดตั้งต้น; ไม่ทราบผู้ยืมเดิม)';
+const RPT_OPENING_INFUSION_PREPARER = 'ระบบ MEMs (ยอดยืมค้างตั้งต้น)';
+function rptIsOpeningBorrow(row) {
+  const type = row.equipment_name ?? row['ชื่อเครื่อง'];
+  const action = row.action ?? row['ประเภท (ยืม/คืน)'];
+  const note = row.note ?? row['หมายเหตุ'];
+  const name = row.staff_name ?? row['ชื่อผู้ยืม'];
+  return type === 'Infusion Pump' && String(action || '').includes('ยืม') &&
+    (note === RPT_OPENING_INFUSION_NOTE || name === RPT_OPENING_INFUSION_BORROWER);
+}
+function rptIsOpeningPreparation(row) {
+  return (row.equipment_type ?? row.equipment) === 'Infusion Pump' &&
+    (row.prepared_by ?? row.preparedBy) === RPT_OPENING_INFUSION_PREPARER;
+}
+
 function rptCalcAvgBorrowDays(borrowRows, returnRows) {
   const equipSet = {};
-  borrowRows.forEach(r => {
+  const linkedReturns = new Map();
+  returnRows.forEach(r => {
+    if (!r.loan_id) return;
+    const id = String(r.loan_id);
+    const time = new Date(r.recorded_at);
+    if (Number.isFinite(+time) && (!linkedReturns.has(id) || +time < +linkedReturns.get(id))) linkedReturns.set(id, time);
+  });
+  borrowRows.filter(r => !rptIsOpeningBorrow(r)).forEach(r => {
     const key = r.equipment_name + '__' + r.equipment_number + '__' + r.ward;
-    (equipSet[key] = equipSet[key] || []).push({ borrow: new Date(r.recorded_at), equip: r.equipment_name });
+    (equipSet[key] = equipSet[key] || []).push({ id: r.id, borrow: new Date(r.recorded_at), equip: r.equipment_name });
   });
   const returnMap = {};
   returnRows.forEach(r => {
+    if (r.loan_id) return;
     const key = r.equipment_name + '__' + r.equipment_number + '__' + r.ward;
     (returnMap[key] = returnMap[key] || []).push(new Date(r.recorded_at));
   });
   const durations = {};
   Object.keys(equipSet).forEach(key => {
     const rList = (returnMap[key] || []).slice().sort((a, b) => a - b);
-    equipSet[key].forEach(({ borrow, equip }) => {
-      const ret = rList.find(t => t >= borrow);
-      if (ret) {
+    equipSet[key].forEach(({ id, borrow, equip }) => {
+      const ret = linkedReturns.get(String(id)) || rList.find(t => t >= borrow);
+      if (ret && ret >= borrow) {
         const days = (ret - borrow) / 86400000;
         (durations[equip] = durations[equip] || []).push(days);
       }
@@ -564,10 +590,11 @@ function rptCalcAvgBorrowDays(borrowRows, returnRows) {
 
 async function rptGatherPrepareStats(start, end) {
   const res = { total: 0, used: 0, waiting: 0, cancelled: 0, byEquip: [], byPreparer: [] };
-  const { data } = await supabase.from('prepare_records').select('equipment_type, prepared_by, status, recorded_at')
-    .gte('recorded_at', start.toISOString()).lt('recorded_at', end.toISOString());
+  const data = await fetchAllPages(() => supabase.from('prepare_records').select('equipment_type, prepared_by, status, recorded_at')
+    .gte('recorded_at', start.toISOString()).lt('recorded_at', end.toISOString()).order('recorded_at').order('id'));
   const equipCount = {}, prepCount = {};
   (data || []).forEach(r => {
+    if (rptIsOpeningPreparation(r)) return;
     res.total++;
     const st = r.status || '';
     if (st === 'ยืมแล้ว') res.used++;
@@ -589,13 +616,15 @@ async function computeMonthlyReport() {
   const lastOfLastMonth = new Date(firstOfThisMonth - 1);
   const monthTH = rptThaiMonthYear(firstOfLastMonth);
 
-  const { data: raw, error } = await supabase.from('borrow_records').select('*')
-    .gte('recorded_at', firstOfLastMonth.toISOString()).lte('recorded_at', lastOfLastMonth.toISOString());
-  if (error) throw error;
+  const raw = await fetchAllPages(() => supabase.from('borrow_records')
+    .select('id, loan_id, action, equipment_name, equipment_number, ward, staff_name, note, recorded_at')
+    .gte('recorded_at', firstOfLastMonth.toISOString()).lte('recorded_at', lastOfLastMonth.toISOString())
+    .order('recorded_at').order('id'));
+
   if (!raw || !raw.length) return { ok: false, error: 'ไม่มีข้อมูลในเดือนที่แล้ว' };
 
   const rows = raw.filter(r => (r.action || '').includes('ยืม') || (r.action || '').includes('คืน'));
-  const borrowRows = rows.filter(r => (r.action || '').includes('ยืม'));
+  const borrowRows = rows.filter(r => (r.action || '').includes('ยืม') && !rptIsOpeningBorrow(r));
   const returnRows = rows.filter(r => (r.action || '').includes('คืน'));
 
   const equipCount = {};
@@ -707,7 +736,7 @@ async function computeExecutiveSummary() {
 
   // ดึงเฉพาะช่วงเดือนที่แล้ว→ปัจจุบัน (ไม่ต้องโหลดประวัติทั้งตาราง) + สถานะปัจจุบันจาก view
   const [raw, status] = await Promise.all([
-    fetchAllPages(() => supabase.from('borrow_records').select('action, equipment_name, ward, recorded_at')
+    fetchAllPages(() => supabase.from('borrow_records').select('action, equipment_name, ward, recorded_at, note, staff_name')
       .gte('recorded_at', firstOfLastMo.toISOString()).lte('recorded_at', now.toISOString())
       .order('recorded_at').order('id')),
     fetchEquipmentStatus()
@@ -715,11 +744,11 @@ async function computeExecutiveSummary() {
   if (!raw.length && !status.length) return { ok: false, error: 'ไม่มีข้อมูลในระบบ' };
 
   const lastMoRows = raw.filter(r => { const ts = new Date(r.recorded_at); return ts >= firstOfLastMo && ts <= lastOfLastMo; });
-  const borrowLast = lastMoRows.filter(r => (r.action || '').includes('ยืม'));
+  const borrowLast = lastMoRows.filter(r => (r.action || '').includes('ยืม') && !rptIsOpeningBorrow(r));
   const returnLast = lastMoRows.filter(r => (r.action || '').includes('คืน'));
 
   const thisMonthRows = raw.filter(r => { const ts = new Date(r.recorded_at); return ts >= firstOfMonth && ts <= now; });
-  const borrowThis = thisMonthRows.filter(r => (r.action || '').includes('ยืม'));
+  const borrowThis = thisMonthRows.filter(r => (r.action || '').includes('ยืม') && !rptIsOpeningBorrow(r));
 
   const ec = {}; borrowLast.forEach(r => { const e = r.equipment_name || ''; ec[e] = (ec[e] || 0) + 1; });
   const topEquip = Object.entries(ec).sort((a, b) => b[1] - a[1])[0] || ['ไม่มีข้อมูล', 0];

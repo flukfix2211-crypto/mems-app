@@ -260,6 +260,7 @@ async function loadStatistics() {
         ward: row.ward || "ไม่ระบุหน่วยงาน",
         ts: new Date(row.recorded_at),
         isBorrow: isBorrowAction(row.action),
+        isOpening: rptIsOpeningBorrow(row),
         isReturn: isReturnAction(row.action),
         isTransfer: String(row.action).includes("ย้าย"),
       }))
@@ -323,7 +324,7 @@ async function loadStatistics() {
 
 
 function statsPreparationHistory(records, prepares) {
-  const mapped = prepares.map(p => ({
+  const mapped = prepares.filter(p => !rptIsOpeningPreparation(p)).map(p => ({
     id: p.id,
     borrowId: p.borrow_record_id,
     requestId: p.request_id,
@@ -811,7 +812,7 @@ function showMachineDetail(type, no) {
   const detail = byId("machineDetail");
   detail.hidden = false;
   detail.innerHTML = `<div class="machine-detail-head"><div><span>${statsEsc(type)}</span><h3>No.${statsEsc(no)} — รอบใช้งานปีงบประมาณ ${fiscal}</h3></div><button type="button" id="closeMachineDetail" aria-label="ปิดรายละเอียด">×</button></div>
-    <div class="table-scroll"><table class="stats-data-table"><thead><tr><th>ครั้ง</th><th>หน่วยงาน</th><th>เริ่มยืม</th><th>คืน</th><th>ระยะเวลา</th><th>สถานะ</th></tr></thead><tbody>${sessions.length ? sessions.map((session, index) => `<tr><td>${index + 1}</td><td class="ward-cell">${statsEsc(session.segments.map((s) => s.ward).join(" → "))}</td><td>${thaiDateTime(session.start)}</td><td>${session.end ? thaiDateTime(session.end) : "—"}</td><td class="number-cell">${formatDuration(overlapMs(session, session.start, session.end || new Date()))}</td><td><span class="status-badge ${session.completed ? "is-complete" : "is-active"}">${session.incomplete ? "ข้อมูลไม่ครบ" : session.completed ? "คืนแล้ว 1 รอบ" : "กำลังใช้งาน"}</span></td></tr>`).join("") : '<tr><td colspan="6">ไม่พบประวัติในปีงบประมาณนี้</td></tr>'}</tbody></table></div>`;
+    <div class="table-scroll"><table class="stats-data-table"><thead><tr><th>ครั้ง</th><th>หน่วยงาน</th><th>เริ่มยืม</th><th>คืน</th><th>ระยะเวลา</th><th>สถานะ</th></tr></thead><tbody>${sessions.length ? sessions.map((session, index) => `<tr><td>${index + 1}</td><td class="ward-cell">${statsEsc(session.segments.map((s) => s.ward).join(" → "))}</td><td>${session.opening ? "ไม่ทราบ (ยอดตั้งต้น)" : thaiDateTime(session.start)}</td><td>${session.end ? thaiDateTime(session.end) : "—"}</td><td class="number-cell">${session.opening ? "—" : formatDuration(overlapMs(session, session.start, session.end || new Date()))}</td><td><span class="status-badge ${session.completed ? "is-complete" : "is-active"}">${session.incomplete ? "ข้อมูลไม่ครบ" : session.completed ? "คืนแล้ว 1 รอบ" : "กำลังใช้งาน"}</span></td></tr>`).join("") : '<tr><td colspan="6">ไม่พบประวัติในปีงบประมาณนี้</td></tr>'}</tbody></table></div>`;
   const incomplete = statsState.anomalies.filter(
     (a) => a.event.type === type && a.event.no === no,
   );
