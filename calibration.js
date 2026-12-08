@@ -1143,13 +1143,16 @@
 
   function collectMeasurements() {
     return rowsByDevice.get(device.value).map((sheet, i) => {
-      const { title, optional, unit: defaultUnit } = devices[device.value][i];
-      const rows = sheet.rows.filter(row => (optional ? row.slice(1) : row).some(value => value !== "")).map(row => row.map(numeric));
-      const unit = sheet.unit.trim() || (optional && !rows.length ? defaultUnit : "");
+      const { title, unit: defaultUnit } = devices[device.value][i];
+      const readingColumns = device.value === "infusion" ? [2, 4] : [3, 5, 7];
+      const notMeasured = !sheet.rows.some(row => readingColumns.some(column => row[column] !== "" && row[column] !== null));
+      if (notMeasured) return { unit: sheet.unit.trim() || defaultUnit || "N/A", rows: [], budget: [0, 0, 0, 0], not_measured: true };
+      const rows = sheet.rows.filter(row => row.slice(1).some(value => value !== "")).map(row => row.map(numeric));
+      const unit = sheet.unit.trim();
       const budget = device.value === "infusion" || usesNibpWorkbook(device.value, i)
         ? [0, 0, 0, 0] : sheet.budget.map(numeric);
       if (rows.length > 100) throw new Error(title + " · เพิ่มได้ไม่เกิน 100 จุดต่อพารามิเตอร์");
-      if (!unit || (!optional && !rows.length)) {
+      if (!unit || !rows.length) {
         throw new Error(title + " · กรุณาระบุหน่วยและจุดทดสอบ");
       }
       if (budget.some(value => value !== null && (!Number.isFinite(value) || value < 0))) {
@@ -1194,6 +1197,9 @@
       notes: get("calNotes").value.trim(),
       measurements: collectMeasurements()
     };
+    const missingParameters = input.measurements.flatMap((sheet, i) => sheet.not_measured ? [devices[device.value][i].title] : []);
+    if (missingParameters.length && !window.confirm("ยังไม่ได้ลงค่าพารามิเตอร์ต่อไปนี้:\n" + missingParameters.join("\n") +
+      "\n\nในใบเซอร์จะแสดง STD เป็น N/A และค่าเป็น -\nกดตกลงเพื่อยืนยันบันทึก หรือยกเลิกเพื่อกลับไปกรอก")) return;
     if (wasEditing) {
       const { tool_id, ...updates } = input;
       const { data, error } = await memsWithSaveFeedback(() => supabase.from("mems_calibrations").update(updates)
@@ -1425,7 +1431,6 @@
       drawCertificatePage(record);
       let finalY = 289;
       const tables = (record.measurements || []).flatMap((sheet, sheetIndex) => {
-        if (devices[record.method]?.[sheetIndex]?.optional && !sheet.rows.length) return [];
         const digitalTitles = ["Systolic", "Diastolic", "Mean Arterial Pressure", "Pulse Rate", "SpO2"];
         const sheetTitle = ((workbookLayout ? digitalTitles[sheetIndex] : null) ||
           devices[record.method]?.[sheetIndex]?.title || typeNames[record.method] || "ผลทดสอบ")
@@ -1435,7 +1440,7 @@
           const values = [row[3], row[5], row[7]];
           return values.every(Number.isFinite) ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
         });
-        const cv = xray && rowMeans.every(Number.isFinite) ? calculateCoefficientVariation(rowMeans) : null;
+        const cv = xray && rowMeans.length > 0 && rowMeans.every(Number.isFinite) ? calculateCoefficientVariation(rowMeans) : null;
         const nibpWorkbook = usesNibpWorkbook(record.method, sheetIndex);
         const uncertaintyReport = record.method === "infusion" || nibpWorkbook;
         const rows = (sheet.rows || []).map((row, rowIndex) => {
@@ -1458,6 +1463,7 @@
           if (xray) rowData.push(rowIndex === 0 && cv !== null ? certificateNumber(cv, 3) : "—");
           return rowData;
         });
+        if (!rows.length) rows.push(["N/A", "-", "-", "-", ...(xray ? ["-"] : [])]);
         return [{
           sheetIndex, rows, xray,
           head: [[{ content: sheetTitle + "  (" + sheet.unit + ")", colSpan: xray ? 5 : 4 }],
