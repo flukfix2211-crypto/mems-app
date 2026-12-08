@@ -209,3 +209,39 @@
     .mems-seasonal-snow[data-particles="songkran"] i:nth-child(4n + 3) { display: none; }
   }
 }
+
+@media screen {
+  body:is(.mems-home,.mems-borrow) > .header #mems-mascot.mems-has-mini-sleigh {
+    grid-template-columns: 76px minmax(0, 110px) auto;
+    column-gap: 5px;
+  }
+  body:is(.mems-home,.mems-borrow) > .header #mems-mascot.mems-has-mini-sleigh > .mems-seasonal-art:not([hidden]) {
+    grid-column: 2;
+    grid-row: 1;
+    position: relative;
+    display: block;
+    justify-self: center;
+    align-self: center;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    min-width: 0;
+    width: 100%;
+  }
+  body:is(.mems-home,.mems-borrow) > .header #mems-mascot.mems-has-mini-sleigh > .mems-seasonal-art::after { content: none; }
+  #mems-mascot.mems-has-mini-sleigh .mems-seasonal-art .mems-seasonal-scene,
+  #mems-mascot.mems-has-mini-sleigh .mems-seasonal-art svg {
+    display: block;
+    width: 100%;
+    max-width: 110px;
+    height: auto;
+  }
+  #mems-mascot.mems-has-mini-sleigh .mems-guide-controls { min-width: 0; }
+  @media (max-width: 520px) {
+    body:is(.mems-home,.mems-borrow) > .header #mems-mascot.mems-has-mini-sleigh {
+      grid-template-columns: 45px 70px minmax(0,1fr);
+      column-gap: 3px;
+    }
+  }
+}
