@@ -85,20 +85,6 @@
   let preview = null;
   window.memsSeasonalPreviewTheme = () => preview?.id;
   const art = document.querySelector('.mems-seasonal-art');
-  const artAnchor = document.createComment('seasonal art mount');
-  art.before(artAnchor);
-  const companion = header.querySelector('#mems-mascot');
-  const companionControls = companion?.querySelector('.mems-guide-controls');
-
-  function positionSeasonalArt(id) {
-    const besideCompanion = id === 'christmas' && document.body.classList.contains('mems-home') && companionControls;
-    if (besideCompanion) {
-      if (art.parentElement !== companion) companion.insertBefore(art, companionControls);
-    } else if (art.previousSibling !== artAnchor) {
-      artAnchor.after(art);
-    }
-    companion?.classList.toggle('mems-has-mini-sleigh', Boolean(besideCompanion));
-  }
   const artGlyph = art.querySelector('[data-seasonal-illustration]');
   const scene = art.querySelector('.mems-seasonal-scene');
   const illustratedThemes = new Set(themes.map(theme => theme.id));
@@ -188,7 +174,6 @@
     previewNotice.hidden = !preview;
     if (preview && borrowPreviewLink) borrowPreviewLink.href = 'borrow.html?seasonal-preview=' + encodeURIComponent(preview.id);
     if (!theme) {
-      positionSeasonalArt(null);
       delete header.dataset.seasonalTheme;
       greeting.hidden = true;
       art.hidden = true;
@@ -199,7 +184,6 @@
     }
     if (header.dataset.seasonalTheme === theme.id && label.textContent === theme.label) return;
     currentTheme = theme;
-    positionSeasonalArt(theme.id);
     renderMotion();
     const illustration = 'mems-seasonal-illustrations.svg?v=1#' + theme.id;
     artGlyph.setAttribute('href', illustration);
