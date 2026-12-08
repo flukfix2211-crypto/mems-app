@@ -91,7 +91,7 @@
   const companionControls = companion?.querySelector('.mems-guide-controls');
 
   function positionSeasonalArt(id) {
-    const besideCompanion = id === 'christmas' && companionControls;
+    const besideCompanion = id === 'christmas' && document.body.classList.contains('mems-home') && companionControls;
     if (besideCompanion) {
       if (art.parentElement !== companion) companion.insertBefore(art, companionControls);
     } else if (art.previousSibling !== artAnchor) {

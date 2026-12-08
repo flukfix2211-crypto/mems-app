@@ -137,7 +137,7 @@
   .mems-borrow-festival .mems-seasonal-art {
     position: absolute;
     right: max(94px,calc((100vw - 1120px)/2 + 110px));
-    bottom: 42px;
+    bottom: 58px;
   }
 }
 
@@ -243,5 +243,33 @@
       grid-template-columns: 45px 70px minmax(0,1fr);
       column-gap: 3px;
     }
+  }
+}
+
+/* The kiosk has an open header area left of the existing refresh and guide buttons. */
+@media screen and (orientation: portrait) and (min-width: 650px) and (min-height: 900px) {
+  .mems-borrow > .header[data-seasonal-theme="christmas"] { position: relative; }
+  .mems-borrow > .header[data-seasonal-theme="christmas"] > .mems-borrow-festival {
+    width: min(100%,1120px);
+    justify-content: flex-start;
+  }
+  .mems-borrow > .header[data-seasonal-theme="christmas"] > .mems-borrow-festival .mems-seasonal-art:not([hidden]) {
+    position: absolute;
+    right: max(168px, calc((100vw - 1120px) / 2 + 168px));
+    bottom: 120px;
+    display: block;
+  }
+  .mems-borrow > .header[data-seasonal-theme="christmas"] > .mems-borrow-festival .mems-seasonal-scene {
+    width: clamp(204px, 25vw, 266px);
+  }
+}
+
+/* Leave cards and controls alone; tint only the backdrop while snow is in season. */
+@media screen {
+  body:is(.mems-home,.mems-borrow):has(> .header[data-seasonal-theme="christmas"]) {
+    background: #e1eaf4 !important;
+  }
+  body:is(.mems-home,.mems-borrow) .mems-seasonal-snow[data-particles="snow"] i {
+    box-shadow: 0 0 2px #466b8bb0, 0 0 0 .55px #7898b48c;
   }
 }
