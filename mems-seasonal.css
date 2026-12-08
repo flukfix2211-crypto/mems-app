@@ -1,0 +1,63 @@
+.mems-seasonal-greeting[hidden] { display: none !important; }
+
+@media screen {
+  body.mems-home > .header[data-seasonal-theme="christmas"] {
+    --season-dark: #132d2b;
+    --season-mid: #1b443b;
+    --season-accent: #f4d39a;
+    --season-glow: #b84a452d;
+  }
+  body.mems-home > .header[data-seasonal-theme="new-year"] {
+    --season-dark: #171f3e;
+    --season-mid: #2a3654;
+    --season-accent: #ffe09b;
+    --season-glow: #e8ac4b2d;
+  }
+  body.mems-home > .header[data-seasonal-theme="valentine"] {
+    --season-dark: #39243c;
+    --season-mid: #5a2948;
+    --season-accent: #ffcadf;
+    --season-glow: #e8789e32;
+  }
+  body.mems-home > .header[data-seasonal-theme="songkran"] {
+    --season-dark: #103349;
+    --season-mid: #165668;
+    --season-accent: #bdf4ff;
+    --season-glow: #5adfd735;
+  }
+  body.mems-home > .header[data-seasonal-theme] {
+    background: radial-gradient(ellipse at 90% 100%, var(--season-glow), transparent 58%),
+      linear-gradient(115deg, var(--season-dark) 15%, var(--season-mid)) !important;
+    border-bottom-color: var(--season-accent) !important;
+  }
+  body.mems-home > .header[data-seasonal-theme] .mems-seasonal-greeting:not([hidden]) {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    grid-column: 1 / -1;
+    gap: .48em;
+    margin-top: .75rem;
+    padding: .22rem .67rem;
+    border: 1px solid currentColor;
+    border-radius: 99px;
+    background: #16233366;
+    color: var(--season-accent);
+    font-size: .8125rem;
+    font-weight: 700;
+    line-height: 1.45;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .mems-seasonal-greeting [data-seasonal-icon] {
+      transform-origin: center;
+      animation: mems-seasonal-sway 950ms ease-in-out 2;
+    }
+    @keyframes mems-seasonal-sway {
+      0%, 100% { transform: rotate(0); }
+      33% { transform: translateY(-2px) rotate(-10deg); }
+      67% { transform: translateY(-2px) rotate(10deg); }
+    }
+  }
+}
+@media print {
+  .mems-seasonal-greeting { display: none !important; }
+}
