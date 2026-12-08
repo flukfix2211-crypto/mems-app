@@ -180,6 +180,14 @@
     <div class="section-head">
       <div><h2 id="measurements"><span>02</span> บันทึกค่าที่วัด</h2><p id="calStandardsHint">กรอกค่า STD แล้วระบบเติมค่ามาตรฐานทั้ง 3 รอบให้ตามค่า STD อัตโนมัติ แก้แต่ละรอบได้</p><p>ใช้ปุ่มลูกศรเพื่อเลื่อนระหว่างช่อง หรือกด Tab หรือ Enter เพื่อไปช่องถัดไป</p></div><span class="pill">วัด 3 รอบ</span>
     </div>
+    <details class="cal-autofill-settings">
+      <summary>⚙ ตั้งค่าการกรอกค่าตามช่องแรก</summary>
+      <p>จำการตั้งค่าเฉพาะบัญชีนี้ ใช้กับค่าที่กรอกหลังจากบันทึกการตั้งค่า และยังแก้แต่ละรอบเองได้</p>
+      <label><input id="calAutofillStandard" type="checkbox" disabled> ค่า STD / มาตรฐาน: กรอกช่องแรกแล้วเติมรอบที่เหลือ</label>
+      <label><input id="calAutofillDevice" type="checkbox" disabled> ค่าเครื่อง: กรอกรอบที่ 1 แล้วเติมรอบที่ 2 และ 3</label>
+      <button id="calAutofillSave" type="button" disabled>บันทึกการตั้งค่าบัญชีนี้</button>
+      <p id="calAutofillStatus" role="status">กำลังโหลดการตั้งค่าบัญชี…</p>
+    </details>
     <div id="sheets"></div>
   </section>
   <section class="cal-standard-used" aria-labelledby="calStandardTitle">
@@ -338,8 +346,9 @@
 <script src="calibration-catalogue.js?v=optional-digital-bp"></script>
 <script src="calibration-access-standards.js"></script>
 <script src="calibration-calculation.js"></script>
-<script src="calibration-form.js?v=20261118-measurements-keyboard"></script>
-<script src="calibration.js?v=20261204-save-feedback-2"></script>
+<script src="calibration-autofill.js?v=1"></script>
+<script src="calibration-form.js?v=account-autofill-1"></script>
+<script src="calibration.js?v=account-autofill-1"></script>
 <script src="site-footer.js?v=1.1"></script>
 <script src="mems-controls.js?v=20261117-office-1"></script>
 </body>

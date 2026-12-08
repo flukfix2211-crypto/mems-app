@@ -19,6 +19,7 @@ const sheets = document.querySelector("#sheets");
 const budgets = document.querySelector("#budgets");
 const status = document.querySelector("#status");
 const rowsByDevice = new Map();
+const calibrationAutofillPreferences = { standard: false, device: false };
 const columns = ["จุดทดสอบ", "ค่า STD", "มาตรฐาน รอบ 1", "เครื่อง รอบ 1", "มาตรฐาน รอบ 2", "เครื่อง รอบ 2", "มาตรฐาน รอบ 3", "เครื่อง รอบ 3"];
 const outputs = ["standard", "mean", "error", "sd", "uca", "expanded"];
 // STD setpoints for systolic, diastolic, and pulse rate in NIBP workbook 137309.
@@ -45,7 +46,7 @@ function render() {
     ? "ค่า STD กำหนดไว้ตามแบบสอบเทียบ NIBP กรอกเฉพาะค่าที่เครื่องอ่านทั้ง 3 รอบ"
     : digital
     ? "ค่า STD ของความดันตัวบน ตัวล่าง และชีพจรกำหนดไว้แล้ว หากวัดความดันเฉลี่ยหรือ SpO₂ ให้กรอกค่า STD และค่าที่เครื่องอ่าน 3 รอบ"
-    : "กรอกค่า STD แล้วระบบเติมค่ามาตรฐานทั้ง 3 รอบให้ตามค่า STD อัตโนมัติ แก้แต่ละรอบได้";
+    : "กรอกค่าที่วัดแต่ละรอบ หรือเปิดการกรอกตามช่องแรกจากตั้งค่าการกรอก";
   const entryColumns = infusion
     ? [{ label: "จุดทดสอบ", index: 0 }, { label: "UUC setting", index: 1 },
       { label: "STD Reading 1", index: 2 }, { label: "STD Reading 2", index: 4 }]
@@ -158,15 +159,11 @@ sheets.addEventListener("input", event => {
   }
   const row = Number(input.closest("[data-row]").dataset.row);
   const column = Number(input.dataset.col);
-  state.rows[row][column] = input.value;
-  if (column === 1 && device.value !== "digital-bp" && device.value !== "nibp" && device.value !== "infusion") {
-    [2, 4, 6].forEach((standardColumn, round) => {
-      if (!state.standardAuto[row][round]) return;
-      state.rows[row][standardColumn] = input.value;
-      sheets.querySelector('[data-sheet="' + index + '"] [data-row="' + row + '"] [data-col="' + standardColumn + '"]').value = input.value;
-    });
-  } else if ([2, 4, 6].includes(column)) {
-    state.standardAuto[row][[2, 4, 6].indexOf(column)] = false;
+  const changed = memsCalibrationAutofill.apply(state.rows[row], column, input.value,
+    calibrationAutofillPreferences, device.value, state.standardAuto[row]);
+  for (const target of changed) {
+    const field = sheets.querySelector('[data-sheet="' + index + '"] [data-row="' + row + '"] [data-col="' + target + '"]');
+    if (field) field.value = state.rows[row][target];
   }
   updateSheet(index);
 });

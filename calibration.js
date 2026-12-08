@@ -277,6 +277,35 @@
     return rows.map(row => row.name);
   }
 
+  let autofillUserId = null;
+  async function loadAutofillPreferences(userId) {
+    const { data, error } = await supabase.from("mems_calibration_entry_preferences")
+      .select("autofill_standard,autofill_device").eq("user_id", userId).maybeSingle();
+    if (error) {
+      get("calAutofillStatus").textContent = "โหลดการตั้งค่าไม่สำเร็จ · ปิดการกรอกตามช่องแรกไว้ กรุณาโหลดหน้าใหม่เพื่อลองอีกครั้ง";
+      return;
+    }
+    autofillUserId = userId;
+    calibrationAutofillPreferences.standard = data?.autofill_standard === true;
+    calibrationAutofillPreferences.device = data?.autofill_device === true;
+    get("calAutofillStandard").checked = calibrationAutofillPreferences.standard;
+    get("calAutofillDevice").checked = calibrationAutofillPreferences.device;
+    for (const id of ["calAutofillStandard", "calAutofillDevice", "calAutofillSave"]) get(id).disabled = false;
+    get("calAutofillStatus").textContent = "การตั้งค่าของบัญชีนี้ · ค่าเริ่มต้นปิดทั้งสองรายการ";
+  }
+  get("calAutofillSave").addEventListener("click", guarded(async () => {
+    if (!autofillUserId) throw new Error("ยังโหลดบัญชีไม่สำเร็จ กรุณาโหลดหน้าใหม่");
+    const standard = get("calAutofillStandard").checked;
+    const measured = get("calAutofillDevice").checked;
+    const { error } = await supabase.from("mems_calibration_entry_preferences").upsert({
+      user_id: autofillUserId, autofill_standard: standard, autofill_device: measured
+    });
+    if (error) { get("calAutofillStatus").textContent = "บันทึกไม่สำเร็จ การกรอกยังใช้การตั้งค่าที่บันทึกล่าสุด"; throw error; }
+    calibrationAutofillPreferences.standard = standard;
+    calibrationAutofillPreferences.device = measured;
+    get("calAutofillStatus").textContent = "บันทึกแล้ว · ใช้เฉพาะบัญชีนี้และจำไว้เมื่อเข้าสู่ระบบครั้งต่อไป";
+  }, get("calAutofillSave")));
+
   const signatureBlue = "#1554a3";
 
   function recolorSignature(dataUrl) {
@@ -1932,6 +1961,7 @@
     setRegistrationDepartments(["ศูนย์เครื่องมือแพทย์", ...MEMS_WARDS, ...savedDepartments, ...calibrationDepartments]);
     setOptions(get("calQueueType"), Object.entries(typeNames), "ทุกประเภท");
     await loadFolders();
+    await loadAutofillPreferences(profile.id);
     populateCalibrationTypes();
     get("calWorkspace").hidden = false;
     notify("เลือกประเภทเครื่องมือเพื่อเริ่มลงทะเบียน");
