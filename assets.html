@@ -63,6 +63,14 @@
     .qr-check { width:17px;height:17px;accent-color:var(--a);cursor:pointer;vertical-align:middle; }
     .type-chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
     .type-chip { padding: 9px 20px; border: 2px solid var(--border); border-radius: 24px; font-family: 'Sarabun', sans-serif; font-size: 15px; font-weight: 700; background: var(--card); color: var(--muted); cursor: pointer; transition: all .18s; -webkit-tap-highlight-color: transparent; box-shadow: var(--sh); }
+    .type-chip[data-type="infusion-center-reserve"]:not([hidden]) { margin-inline-start: 12px; }
+    .type-chip[hidden], .reserve-fields[hidden], #reserveWardGroup[hidden] { display: none !important; }
+    .reserve-fields { border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin: 0 0 12px; min-width: 0; }
+    .reserve-fields legend { padding: 0 4px; }
+    .reserve-check { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; margin-bottom: 6px; }
+    .reserve-check input { width: 18px; height: 18px; accent-color: var(--a); }
+    .reserve-fields .form-group { margin-bottom: 0; }
+    .asset-reserve-label { display: block; color: var(--a); font-weight: 700; overflow-wrap: anywhere; }
     .type-chip.active { background: var(--a); border-color: var(--a); color: #fff; box-shadow: 0 3px 10px rgba(10,100,120,.3); }
 
     /* TABLE */
@@ -216,6 +224,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
       <button class="type-chip" aria-pressed="false" data-type="Patient Monitor" onclick="setTypeFilter(this.dataset.type)"><span>Patient Monitor</span><span class="type-count"></span></button>
       <button class="type-chip" aria-pressed="false" data-type="NIBP" onclick="setTypeFilter(this.dataset.type)"><span>NIBP</span><span class="type-count"></span></button>
       <button class="type-chip" aria-pressed="false" data-type="Infusion Pump" onclick="setTypeFilter(this.dataset.type)"><span>Infusion Pump</span><span class="type-count"></span></button>
+      <button type="button" class="type-chip" aria-pressed="false" data-type="infusion-center-reserve" onclick="setTypeFilter(this.dataset.type)" hidden><span>Infusion Pump สำรองศูนย์</span><span class="type-count"></span></button>
       <button class="type-chip" aria-pressed="false" data-type="Syringe Pump" onclick="setTypeFilter(this.dataset.type)"><span>Syringe Pump</span><span class="type-count"></span></button>
       <button class="type-chip" aria-pressed="false" data-type="Defibrillator" onclick="setTypeFilter(this.dataset.type)"><span>Defibrillator</span><span class="type-count"></span></button>
       <button class="type-chip" aria-pressed="false" data-type="อื่นๆ" onclick="setTypeFilter(this.dataset.type)"><span>อื่นๆ</span><span class="type-count"></span></button>
@@ -363,6 +372,14 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
           <option value="เครื่องยังไม่พร้อมใช้งาน">📋 เครื่องยังไม่พร้อมใช้งาน</option>
         </select>
       </div>
+      <fieldset class="reserve-fields" id="reserveFields" hidden>
+        <legend class="form-label">ข้อมูลเครื่องสำรอง</legend>
+        <label class="reserve-check"><input id="fCenterReserve" type="checkbox"> เครื่องสำรอง ศูนย์เครื่องมือแพทย์</label>
+        <div class="form-group" id="reserveWardGroup">
+          <label class="form-label" for="fReserveWard">เครื่องสำรองใช้ที่…</label>
+          <select class="form-input" id="fReserveWard"></select>
+        </div>
+      </fieldset>
       <div class="form-group">
         <div class="form-label">หมายเหตุ</div>
         <input class="form-input" id="fNote" type="text" placeholder="หมายเหตุเพิ่มเติม...">
@@ -384,6 +401,38 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <script src="asset-qr.js?v=20261119-qr-number"></script>
 <script>
   let allAssets = [];
+  let reserveFieldsAvailable = false;
+  const INFUSION_TYPE = 'Infusion Pump';
+  const CENTER_RESERVE_FILTER = 'infusion-center-reserve';
+  const CENTER_RESERVE_LABEL = 'Infusion Pump สำรองศูนย์';
+  const assetReserveEscape = value => String(value ?? '').replace(/[&<>"']/g,
+    c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  function matchesRegistryType(asset, filter) {
+    if (!filter) return true;
+    if (filter === CENTER_RESERVE_FILTER) return asset.ประเภท === INFUSION_TYPE && asset.centerReserve;
+    return asset.ประเภท === filter;
+  }
+
+  function syncReserveFields() {
+    const visible = reserveFieldsAvailable && document.getElementById('fType').value === INFUSION_TYPE;
+    const center = document.getElementById('fCenterReserve');
+    const showWard = visible && !center.checked;
+    document.getElementById('reserveFields').hidden = !visible;
+    document.getElementById('reserveWardGroup').hidden = !showWard;
+    center.disabled = !visible;
+    document.getElementById('fReserveWard').disabled = !showWard;
+  }
+
+  function setReserveFields(asset) {
+    const ward = asset?.reserveWard || '';
+    const options = ward ? [...new Set([...MEMS_WARDS, ward])] : MEMS_WARDS;
+    const select = document.getElementById('fReserveWard');
+    select.replaceChildren(new Option('— ไม่ระบุ —', ''), ...options.map(name => new Option(name, name)));
+    select.value = ward;
+    document.getElementById('fCenterReserve').checked = !!asset?.centerReserve;
+    syncReserveFields();
+  }
 
   // ค่าที่ใช้แทนเลขครุภัณฑ์ได้หลายเครื่อง (เช่น เครื่องเช่า) — ไม่นับว่าซ้ำ ต้องตรงกับ unique index ในฐานข้อมูล
   const ASSET_CODE_PLACEHOLDERS = ['เช่า', '-'];
@@ -410,6 +459,8 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
       'ประเภท': row.type,
       'สถานะ': row.status,
       'หมายเหตุ': row.note,
+      centerReserve: row.is_center_reserve === true,
+      reserveWard: row.reserve_ward || '',
       'อัปเดตล่าสุด': row.updated_at
     };
   }
@@ -426,12 +477,18 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     try {
       // โหลดเป็นชุด — ทะเบียนเกิน 1,000 แถวจะถูกตัดเงียบๆ ถ้าโหลดครั้งเดียว
       const data = await fetchAllPages(() => supabase.from('assets').select('*').order('no', { ascending: true }).order('id'));
+      reserveFieldsAvailable = data.some(row => Object.hasOwn(row, 'is_center_reserve') && Object.hasOwn(row, 'reserve_ward'));
       allAssets = data.map(toAssetView);
       const counts = new Map();
       allAssets.forEach(asset => counts.set(asset.ประเภท, (counts.get(asset.ประเภท) || 0) + 1));
       document.querySelectorAll('.type-chip').forEach(chip => {
         const type = chip.dataset.type;
-        chip.querySelector('.type-count').textContent = type ? counts.get(type) || 0 : allAssets.length;
+        if (type === CENTER_RESERVE_FILTER) {
+          chip.hidden = !reserveFieldsAvailable;
+          chip.querySelector('.type-count').textContent = allAssets.filter(a => matchesRegistryType(a, type)).length;
+        } else {
+          chip.querySelector('.type-count').textContent = type ? counts.get(type) || 0 : allAssets.length;
+        }
       });
       pruneQrSelection();
       const savedAsset = allAssets.find(asset => asset._rowIndex === savedId);
@@ -448,7 +505,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 
   function updateStats(subset) {
     const src = subset || allAssets;
-    document.getElementById('statScope').textContent = currentTypeFilter ? `รวม ${currentTypeFilter}` : 'ทุกประเภท';
+    document.getElementById('statScope').textContent = currentTypeFilter ? `รวม ${currentTypeFilter === CENTER_RESERVE_FILTER ? CENTER_RESERVE_LABEL : currentTypeFilter}` : 'ทุกประเภท';
     document.getElementById('statTotal').textContent  = src.length;
     document.getElementById('statOk').textContent     = src.filter(a => a.สถานะ === 'ใช้งานได้').length;
     document.getElementById('statBroken').textContent = src.filter(a => a.สถานะ === 'ชำรุด' || a.สถานะ === 'ส่งซ่อม').length;
@@ -474,7 +531,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     const search = memsCreateEquipmentSearch(q);
     const st = document.getElementById('statusFilter').value;
     const typeSubset = currentTypeFilter
-      ? allAssets.filter(a => (a.ประเภท || '') === currentTypeFilter)
+      ? allAssets.filter(a => matchesRegistryType(a, currentTypeFilter))
       : allAssets;
     updateStats(typeSubset);
     const filtered = typeSubset.filter(a => (!st || a.สถานะ === st) && matchesAssetSearch(a, q, search));
@@ -484,7 +541,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 
   function matchesAssetSearch(asset, query, search = memsCreateEquipmentSearch(query)) {
     return search.matches({ equipment: asset.ประเภท, number: asset['No.'],
-      identifiers: [asset.เลขครุภัณฑ์, asset['S/N'], asset.ID], text: [asset.หมายเหตุ] });
+      identifiers: [asset.เลขครุภัณฑ์, asset['S/N'], asset.ID], text: [asset.หมายเหตุ, asset.reserveWard, asset.centerReserve ? 'เครื่องสำรอง ศูนย์เครื่องมือแพทย์' : ''] });
   }
 
   function revealSavedAsset(asset) {
@@ -492,7 +549,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     const status = document.getElementById('statusFilter');
     if (!matchesAssetSearch(asset, search.value)) search.value = '';
     if (status.value && status.value !== asset.สถานะ) status.value = '';
-    if (currentTypeFilter && currentTypeFilter !== asset.ประเภท) {
+    if (!matchesRegistryType(asset, currentTypeFilter)) {
       setTypeFilter(asset.ประเภท || '');
     } else {
       applyFilter();
@@ -533,7 +590,9 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
         <td class="sn-col" role="cell"><span class="asset-mobile-label">ID </span>${a.ID || '—'}</td>
         <td class="asset-type-cell" role="cell" style="font-size:13px">${a.ประเภท || '—'}</td>
         <td class="asset-status-cell" role="cell"><span class="badge ${cls}">${a.สถานะ || '—'}</span></td>
-        <td class="asset-note-cell" role="cell" style="font-size:13px;color:var(--muted)">${a.หมายเหตุ || ''}</td>
+        <td class="asset-note-cell" role="cell" style="font-size:13px;color:var(--muted)">${a.หมายเหตุ || ''}${a.centerReserve
+          ? '<span class="asset-reserve-label">เครื่องสำรอง ศูนย์เครื่องมือแพทย์</span>'
+          : a.reserveWard ? `<span class="asset-reserve-label">เครื่องสำรองใช้ที่ ${assetReserveEscape(a.reserveWard)}</span>` : ''}</td>
         <td class="asset-actions-cell" role="cell">
           <div class="act-wrap">
             <button class="act-btn act-edit" onclick="openModal(${ri})">✏️ แก้ไข</button>
@@ -551,8 +610,8 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
   // --- MODAL ---
   function openModal(rowIndex) {
     const modal = document.getElementById('editModal');
+    const a = rowIndex ? allAssets.find(x => x._rowIndex === rowIndex) : null;
     if (rowIndex) {
-      const a = allAssets.find(x => x._rowIndex === rowIndex);
       if (!a) return;
       document.getElementById('modalTitle').textContent = `แก้ไข No.${a['No.']}`;
       document.getElementById('editRowIndex').value = rowIndex;
@@ -570,8 +629,12 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
       document.getElementById('fType').value   = 'C2';
       document.getElementById('fStatus').value = 'ใช้งานได้';
     }
+    setReserveFields(a);
     modal.classList.add('show');
   }
+
+  document.getElementById('fType').addEventListener('change', syncReserveFields);
+  document.getElementById('fCenterReserve').addEventListener('change', syncReserveFields);
 
   function closeModal() {
     document.getElementById('editModal').classList.remove('show');
@@ -627,6 +690,12 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
         note: fields.note,
         updated_at: new Date().toISOString()
       };
+
+      if (reserveFieldsAvailable) {
+        row.is_center_reserve = fields.type === INFUSION_TYPE && document.getElementById('fCenterReserve').checked;
+        row.reserve_ward = fields.type === INFUSION_TYPE && !row.is_center_reserve
+          ? document.getElementById('fReserveWard').value || null : null;
+      }
 
       const assets = supabase.from('assets');
       const mutation = rowIndex ? assets.update(row).eq('id', rowIndex) : assets.insert(row);
