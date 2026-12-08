@@ -246,21 +246,22 @@
   }
 }
 
-/* The kiosk has an open header area left of the existing refresh and guide buttons. */
-@media screen and (orientation: portrait) and (min-width: 650px) and (min-height: 900px) {
-  .mems-borrow > .header[data-seasonal-theme="christmas"] { position: relative; }
-  .mems-borrow > .header[data-seasonal-theme="christmas"] > .mems-borrow-festival {
-    width: min(100%,1120px);
-    justify-content: flex-start;
+/* Enlarge the Christmas scene in its original header slot. */
+@media screen {
+  .mems-borrow > .header[data-seasonal-theme="christmas"] .mems-borrow-festival .mems-seasonal-scene {
+    width: min(360px, 76vw);
   }
-  .mems-borrow > .header[data-seasonal-theme="christmas"] > .mems-borrow-festival .mems-seasonal-art:not([hidden]) {
-    position: absolute;
-    right: max(168px, calc((100vw - 1120px) / 2 + 168px));
-    bottom: 120px;
-    display: block;
+}
+
+@media screen and (min-width: 920px) {
+  .mems-borrow > .header[data-seasonal-theme="christmas"] .mems-borrow-festival .mems-seasonal-art {
+    /* Keep the original lower header slot, plus clearance for the guide buttons. */
+    bottom: 54px;
   }
-  .mems-borrow > .header[data-seasonal-theme="christmas"] > .mems-borrow-festival .mems-seasonal-scene {
-    width: clamp(204px, 25vw, 266px);
+}
+@media screen and (orientation: portrait) and (min-width: 920px) {
+  .mems-borrow > .header[data-seasonal-theme="christmas"] .mems-borrow-festival .mems-seasonal-art {
+    right: max(168px, calc((100vw - 1120px) / 2 + 110px));
   }
 }
 
