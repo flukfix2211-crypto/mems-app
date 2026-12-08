@@ -970,7 +970,7 @@
       p_calibration_date: date || today()
     });
     if (error) throw error;
-    if (typeof data !== "string" || !/^\d{2}PH\d{4,}$/.test(data)) {
+    if (typeof data !== "string" || !/^\d{2}PH\d{4,}$/.test(data) && !/^CA-5-\d{2}-10731-\d+$/.test(data)) {
       throw new Error("ระบบออกเลขใบรับรองไม่สำเร็จ กรุณาลองเปิดแบบบันทึกอีกครั้ง");
     }
     get("calCertificate").value = data;
@@ -981,7 +981,10 @@
     const date = get("calDate").value;
     if (!date) return;
     const expectedYear = date.slice(2, 4);
-    const currentYear = get("calCertificate").value.match(/^(\d{2})PH\d{4,}$/)?.[1];
+    const certificate = get("calCertificate").value;
+    const legacyYear = certificate.match(/^CA-5-(\d{2})-/)?.[1];
+    const currentYear = certificate.match(/^(\d{2})PH\d{4,}$/)?.[1]
+      || (legacyYear ? String((Number(legacyYear) + 57) % 100).padStart(2, "0") : undefined);
     if (currentYear !== expectedYear) await reserveCertificate(date);
   }
 
