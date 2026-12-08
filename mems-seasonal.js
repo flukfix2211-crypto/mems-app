@@ -115,11 +115,19 @@
     snow.append(flake);
   }
 
+  const fallByTheme = {
+    christmas: ['snow', 'เอฟเฟกต์'],
+    'new-year': ['confetti', 'กระดาษโปรย'],
+    'lunar-new-year': ['paper', 'กระดาษโปรย'],
+    valentine: ['petal', 'กลีบกุหลาบ'],
+    songkran: ['songkran', 'ดอกไม้กับหยดน้ำ'],
+    halloween: ['ghost', 'ผีจิ๋ว'],
+    'loy-krathong': ['krathong', 'กระทงจิ๋ว']
+  };
+
   function renderMotion() {
     const id = currentTheme?.id;
-    const winter = id === 'christmas' || id === 'new-year';
-    const paper = id === 'lunar-new-year';
-    const kind = winter ? 'snow' : paper ? 'paper' : '';
+    const [kind, name] = fallByTheme[id] ?? ['', 'เอฟเฟกต์'];
     toggle.hidden = !id || motion.matches;
     if (snow) {
       snow.hidden = !kind || toggle.hidden || paused;
@@ -133,7 +141,6 @@
       const image = 'img/festivals/' + name + '?v=1';
       if (scene.getAttribute('src') !== image) scene.setAttribute('src', image);
     }
-    const name = id === 'new-year' ? 'หิมะ' : paper ? 'กระดาษโปรย' : 'เอฟเฟกต์';
     toggle.textContent = (paused ? 'เปิด' : 'หยุด') + name;
   }
 
