@@ -60,3 +60,19 @@ test('preview is independent of seasonal date and rejects unknown themes', () =>
   assert.equal(getPreview('new-year', now)?.label, 'Happy New Year 2027');
   assert.equal(getPreview('invalid-id', now), null);
 });
+
+test('all seven preview greetings are in English and New Year includes the year', () => {
+  const { getPreview } = require('../mems-seasonal.js');
+  const date = new Date('2026-12-08T02:00:00Z');
+  const labels = {
+    christmas: 'Merry Christmas',
+    'new-year': 'Happy New Year 2027',
+    'lunar-new-year': 'Happy Lunar New Year',
+    valentine: 'Happy Valentine’s Day',
+    songkran: 'Happy Songkran',
+    halloween: 'Happy Halloween',
+    'loy-krathong': 'Happy Loy Krathong'
+  };
+  for (const [theme, label] of Object.entries(labels))
+    assert.equal(getPreview(theme, date)?.label, label);
+});

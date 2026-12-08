@@ -32,16 +32,16 @@
   };
 
   const themes = [
-    { id: 'christmas', label: 'สุขสันต์วันคริสต์มาส', icon: '🎄', includes: date => date >= 1208 && date <= 1226 },
+    { id: 'christmas', label: 'Merry Christmas', icon: '🎄', includes: date => date >= 1208 && date <= 1226 },
     { id: 'new-year', label: 'Happy New Year', icon: '🎄', includes: date => date >= 1227 || date <= 105 },
-    { id: 'lunar-new-year', label: 'สุขสันต์วันตรุษจีน', icon: '🏮', includes: (_, year, month, day) => {
+    { id: 'lunar-new-year', label: 'Happy Lunar New Year', icon: '🏮', includes: (_, year, month, day) => {
       const distance = dateDistance(lunarNewYear[year], year, month, day);
       return distance >= 0 && distance <= 2;
     } },
-    { id: 'valentine', label: 'สุขสันต์วันวาเลนไทน์', icon: '♥', includes: date => date >= 212 && date <= 215 },
-    { id: 'songkran', label: 'สุขสันต์วันสงกรานต์', icon: '💧', includes: date => date >= 411 && date <= 416 },
+    { id: 'valentine', label: 'Happy Valentine’s Day', icon: '♥', includes: date => date >= 212 && date <= 215 },
+    { id: 'songkran', label: 'Happy Songkran', icon: '💧', includes: date => date >= 411 && date <= 416 },
     { id: 'halloween', label: 'Happy Halloween', icon: '🎃', includes: date => date >= 1029 && date <= 1031 },
-    { id: 'loy-krathong', label: 'สุขสันต์วันลอยกระทง', icon: '🪷', includes: (_, year, month, day) => {
+    { id: 'loy-krathong', label: 'Happy Loy Krathong', icon: '🪷', includes: (_, year, month, day) => {
       const distance = dateDistance(loyKrathong[year], year, month, day);
       return distance >= -1 && distance <= 0;
     } }
@@ -85,6 +85,20 @@
   let preview = null;
   window.memsSeasonalPreviewTheme = () => preview?.id;
   const art = document.querySelector('.mems-seasonal-art');
+  const artAnchor = document.createComment('seasonal art mount');
+  art.before(artAnchor);
+  const companion = header.querySelector('#mems-mascot');
+  const companionControls = companion?.querySelector('.mems-guide-controls');
+
+  function positionSeasonalArt(id) {
+    const besideCompanion = id === 'christmas' && companionControls;
+    if (besideCompanion) {
+      if (art.parentElement !== companion) companion.insertBefore(art, companionControls);
+    } else if (art.previousSibling !== artAnchor) {
+      artAnchor.after(art);
+    }
+    companion?.classList.toggle('mems-has-mini-sleigh', Boolean(besideCompanion));
+  }
   const artGlyph = art.querySelector('[data-seasonal-illustration]');
   const scene = art.querySelector('.mems-seasonal-scene');
   const illustratedThemes = new Set(themes.map(theme => theme.id));
@@ -174,6 +188,7 @@
     previewNotice.hidden = !preview;
     if (preview && borrowPreviewLink) borrowPreviewLink.href = 'borrow.html?seasonal-preview=' + encodeURIComponent(preview.id);
     if (!theme) {
+      positionSeasonalArt(null);
       delete header.dataset.seasonalTheme;
       greeting.hidden = true;
       art.hidden = true;
@@ -184,6 +199,7 @@
     }
     if (header.dataset.seasonalTheme === theme.id && label.textContent === theme.label) return;
     currentTheme = theme;
+    positionSeasonalArt(theme.id);
     renderMotion();
     const illustration = 'mems-seasonal-illustrations.svg?v=1#' + theme.id;
     artGlyph.setAttribute('href', illustration);
@@ -197,7 +213,7 @@
       scene.removeAttribute('src');
     }
     art.hidden = false;
-    label.lang = ['new-year', 'halloween'].includes(theme.id) ? 'en' : 'th';
+    label.lang = 'en';
     label.textContent = theme.label;
     header.dataset.seasonalTheme = theme.id;
     greeting.hidden = false;
