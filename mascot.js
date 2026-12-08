@@ -95,40 +95,46 @@
     close.hidden = false; call.setAttribute('aria-expanded', 'true');
     clearTimeout(speechTimer); speechTimer = setTimeout(silence, 6000);
   }
-  function drawSantaHat(center, top) {
+  const costumeThemes = new Set(['christmas','new-year','lunar-new-year','valentine','songkran','halloween','loy-krathong']);
+  const costumePoses = {};
+  function guideTheme() {
+    const id = header.dataset?.seasonalTheme;
+    return costumeThemes.has(id) ? id : '';
+  }
+  function loadGuideCostume() {
+    const id = guideTheme();
+    if (!id || costumePoses[id]) return;
+    const outfit = costumePoses[id] = {};
+    for (const pose of ['idle', 'walk', 'wave']) {
+      const image = new Image();
+      image.onload = () => { outfit[pose] = image; };
+      image.src = asset(`img/mascot/costumes/${id}-${pose}.webp?v=1`);
+    }
+  }
+  function drawNewYearFireworks(now) {
+    // One short, slow glow behind each shoulder while keeping every frame readable.
+    const phase = (now % 1550) / 1550;
     ctx.save();
-    ctx.translate(center, top);
-    ctx.fillStyle = '#d93249';
-    ctx.beginPath();
-    ctx.moveTo(-65, 31);
-    ctx.quadraticCurveTo(-47, 3, -18, 2);
-    ctx.quadraticCurveTo(23, -1, 47, 13);
-    ctx.quadraticCurveTo(56, 17, 64, 26);
-    ctx.lineTo(35, 20);
-    ctx.lineTo(57, 32);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = '#a91f38';
-    ctx.beginPath();
-    ctx.moveTo(-65, 31);
-    ctx.quadraticCurveTo(-35, 21, -16, 17);
-    ctx.quadraticCurveTo(-10, 23, -6, 32);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.fillStyle = '#fffaf0';
-    ctx.beginPath();
-    ctx.roundRect(-69, 29, 132, 15, 7);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(65, 26, 9, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.globalAlpha = Math.sin(Math.PI * phase) * .65;
+    ctx.lineWidth = 3;
+    for (const [cx,cy,color] of [[48,54,'#ffe2a2'],[248,84,'#9cddff']]) {
+      ctx.strokeStyle = color;
+      ctx.beginPath();
+      for (let j=0;j<7;j++) {
+        const a = j * Math.PI * 2 / 7;
+        const r = 10 + phase * 18;
+        ctx.moveTo(cx + Math.cos(a)*r*.55, cy + Math.sin(a)*r*.55);
+        ctx.lineTo(cx + Math.cos(a)*r, cy + Math.sin(a)*r);
+      }
+      ctx.stroke();
+    }
     ctx.restore();
   }
   function draw(now, walking = false, facingLeft = false) {
     ctx.clearRect(0, 0, 300, 320);
-    const image = poses.walk;
+    const season = guideTheme();
+    const outfit = costumePoses[season];
+    const image = outfit?.walk || poses.walk;
     ctx.save();
     if (state === 'turn' || state === 'turnRight') {
       const phase = Math.min(1, (now - started) / duration.turn);
@@ -136,22 +142,19 @@
       facingLeft = state === 'turn' ? phase > .5 : phase < .5;
     }
     if (facingLeft) { ctx.translate(300, 0); ctx.scale(-1, 1); }
-    const winterHat = document.body.classList?.contains('mems-home') &&
-      ['christmas', 'new-year'].includes(header.dataset.seasonalTheme);
+    if (season === 'new-year' && outfit?.idle && !reduce.matches && !header.classList?.contains('mems-seasonal-motion-paused')) drawNewYearFireworks(now);
     if (walking && image) {
       // Frames advance with travel distance, so the feet do not keep cycling at a stop.
       const frame = Math.floor(distance / 5) % 8;
       const w = image.width / 4, h = image.height / 2;
       ctx.drawImage(image, frame % 4 * w, Math.floor(frame / 4) * h, w, h, 30, 0, 240, 320);
-      if (winterHat) drawSantaHat([172, 171, 170, 171, 171, 169, 175, 174][frame], 0);
     } else {
       const blink = now % 4100 < 140;
       const pose = state === 'greet' && now - started < 1100 ? poses.wave : blink ? poses.blink : poses.idle;
-      const img = pose || poses.idle;
+      const img = (state === 'greet' && now - started < 1100 ? outfit?.wave : null) || outfit?.idle || pose || poses.idle;
       const breath = reduce.matches ? 0 : Math.sin(now / 850) * 1.4;
       if (img) {
         ctx.drawImage(img, 0, breath, 300, 320);
-        if (winterHat) drawSantaHat(157, 1 + breath);
       }
     }
     ctx.restore();
@@ -249,11 +252,10 @@
   });
   observer.observe(rail);
   // Programmatic dialogs can appear without a click. Observe visibility changes only.
-  if (document.body.classList?.contains('mems-home')) {
-    const seasonalCostume = new MutationObserver(() => {
-      if (state === 'rest' && poses.idle) draw(performance.now());
-    });
+  if (document.body.classList?.contains('mems-home') || document.body.classList?.contains('mems-borrow')) {
+    const seasonalCostume = new MutationObserver(loadGuideCostume);
     seasonalCostume.observe(header, { attributes: true, attributeFilter: ['data-seasonal-theme'] });
+    loadGuideCostume();
   }
   const modals = new MutationObserver(() => { if (blocked()) retreat(); else scheduleWelcome(); });
   // Observe dialog containers, not the companion's own animation styles.

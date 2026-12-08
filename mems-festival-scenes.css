@@ -1,0 +1,211 @@
+/* Theme scenes never take pointer input away from the app. */
+.mems-seasonal-art [hidden], .mems-borrow-festival [hidden] { display: none !important; }
+.mems-christmas-side { display: none; }
+.mems-borrow-festival:not(:has(.mems-seasonal-greeting:not([hidden]))) { display: none; }
+
+@media screen {
+  body.mems-home > .header[data-seasonal-theme] .mems-seasonal-art:not([hidden]) {
+    border: 0; border-radius: 0; padding: 0; background: none; min-width: 0; margin: 0;
+  }
+  .mems-seasonal-art::before, .mems-seasonal-art::after { content: none; }
+  .mems-seasonal-art .mems-seasonal-scene {
+    display: block;
+    width: min(420px, 73vw);
+    height: auto;
+    aspect-ratio: 500 / 178;
+    object-fit: contain;
+    pointer-events: none;
+  }
+  .mems-seasonal-art svg {
+    width: clamp(140px, 19vw, 212px);
+    pointer-events: none;
+  }
+  body.mems-home > .header[data-seasonal-theme="christmas"] {
+    padding-top: 32px !important;
+    padding-bottom: 14px !important;
+  }
+  body.mems-home > .header[data-seasonal-theme="christmas"] .mems-winter-village { display: none; }
+  body.mems-home > .header[data-seasonal-theme="christmas"] .mems-winter-garland { opacity: .55; }
+  .mems-home > .header[data-seasonal-theme="christmas"] .mems-seasonal-art::after {
+    content: '';
+    position: absolute;
+    display: block;
+    top: 9%;
+    right: 4%;
+    width: 16px;
+    height: 16px;
+    background: #ffe4ab;
+    border-radius: 50%;
+    opacity: .85;
+    box-shadow: 0 0 10px #fce2a68f;
+    z-index: -1;
+  }
+  .mems-home > .header[data-seasonal-theme="christmas"] .mems-seasonal-scene { position: relative; }
+  .mems-borrow > .header > .mems-borrow-festival {
+    display: flex;
+    width: min(100%, 720px);
+    margin: .65rem auto 0;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: .3rem 1.15rem;
+    text-align: center;
+  }
+  .mems-borrow > .header > .mems-borrow-festival:not(:has(.mems-seasonal-greeting:not([hidden]))) { display: none; }
+  .mems-borrow-festival .mems-seasonal-greeting {
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    align-items: center;
+    gap: .4rem;
+    color: #fff4dc;
+    font-size: .8125rem;
+    font-weight: 700;
+  }
+  .mems-borrow-festival button[data-seasonal-toggle] {
+    min-height: 30px;
+    border: 1px solid #ccdce5;
+    background: #173a54;
+    color: #fff;
+    border-radius: .4rem;
+    padding: .2rem .45rem;
+    font: inherit;
+    cursor: pointer;
+  }
+  .mems-borrow-festival button[data-seasonal-toggle]:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .mems-borrow-festival .mems-seasonal-art { pointer-events: none; }
+  .mems-borrow-festival .mems-seasonal-art .mems-seasonal-scene { width: min(246px, 67vw); }
+  .mems-borrow-festival .mems-seasonal-art svg { width: min(142px, 36vw); }
+  .mems-borrow-festival .mems-seasonal-preview-notice { flex: 1 1 100%; margin-top: .1rem; }
+
+  @media (min-width: 761px) {
+    body.mems-home > .header[data-seasonal-theme] .header-body {
+      grid-template-columns: 42px auto minmax(220px, 1fr) minmax(215px, 1.3fr);
+    }
+    body.mems-home > .header[data-seasonal-theme] .mems-seasonal-art:not([hidden]) {
+      grid-column: 4;
+      grid-row: 1 / 4;
+      align-self: center;
+      justify-self: start;
+    }
+    .mems-seasonal-art .mems-seasonal-scene { width: min(30vw, 430px); }
+  }
+  @media (min-width: 1370px) {
+    body.mems-home > .header[data-seasonal-theme="christmas"] ~ .mems-christmas-side {
+      position: fixed;
+      display: block;
+      bottom: 4vh;
+      width: min(154px, 10vw);
+      aspect-ratio: 1;
+      background-position: center bottom;
+      background-repeat: no-repeat;
+      background-size: contain;
+      pointer-events: none;
+      z-index: 1;
+    }
+    .mems-christmas-tree {
+      right: 0;
+      background-image: url('img/festivals/mems-christmas-tree.webp?v=1');
+    }
+    .mems-christmas-companion {
+      left: 0;
+      background-image: url('img/mascot/mascot-wave.png');
+    }
+    .mems-christmas-companion::after {
+      content: '';
+      position: absolute;
+      inset: -7% auto auto 29%;
+      width: 44%;
+      aspect-ratio: 2;
+      background: url('mems-santa-hat.svg?v=1') center / contain no-repeat;
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    body.mems-borrow > .header[data-seasonal-theme]:not(.mems-seasonal-motion-paused) .mems-seasonal-illustration,
+    body:is(.mems-home,.mems-borrow) > .header[data-seasonal-theme]:not([data-seasonal-theme="christmas"]):not(.mems-seasonal-motion-paused) .mems-seasonal-scene {
+      animation: mems-seasonal-drift 6s ease-in-out infinite;
+    }
+  }
+}
+@media print {
+  .mems-borrow-festival, .mems-christmas-side { display: none !important; }
+}
+
+@media screen and (min-width: 920px) {
+  .mems-borrow > .header[data-seasonal-theme] { position: relative; }
+  .mems-borrow > .header > .mems-borrow-festival { width: min(100%,1120px); justify-content: flex-start; }
+  .mems-borrow-festival .mems-seasonal-art {
+    position: absolute;
+    right: max(94px,calc((100vw - 1120px)/2 + 110px));
+    bottom: 42px;
+  }
+}
+
+/* The falling layer spans the viewport but never receives clicks or focus. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .mems-seasonal-snow[data-particles="confetti"] i {
+    width: calc(var(--flake-size) * 1.1);
+    height: calc(var(--flake-size) * 1.85);
+    background: #f5bc60;
+    border-radius: 1px;
+    box-shadow: none;
+    animation-name: mems-seasonal-paper-fall;
+  }
+  .mems-seasonal-snow[data-particles="confetti"] i:nth-child(5n + 2) { background: #f08cb3; }
+  .mems-seasonal-snow[data-particles="confetti"] i:nth-child(5n + 3) { background: #83d4f4; }
+  .mems-seasonal-snow[data-particles="confetti"] i:nth-child(5n + 4) { background: #a8dfb3; }
+  .mems-seasonal-snow[data-particles="confetti"] i:nth-child(5n) { background: #bdacf2; }
+
+  .mems-seasonal-snow[data-particles="petal"] i {
+    width: calc(var(--flake-size) * 1.75);
+    height: calc(var(--flake-size) * 2.4);
+    background: linear-gradient(145deg,#ffe3ea 5%,#e99bb2 75%,#e083a5);
+    border-radius: 68% 52% 70% 28%;
+    box-shadow: none;
+    opacity: .75;
+    animation-name: mems-seasonal-paper-fall;
+  }
+  .mems-seasonal-snow[data-particles="petal"] i:nth-child(3n) {
+    background: linear-gradient(140deg,#f9c5db,#e07394 78%);
+  }
+
+  .mems-seasonal-snow:is([data-particles="ghost"],[data-particles="songkran"],[data-particles="krathong"]) i {
+    width: clamp(9px,calc(var(--flake-size) * 4.4),21px);
+    height: clamp(9px,calc(var(--flake-size) * 4.4),21px);
+    border-radius: 0;
+    background-color: transparent;
+    background-repeat: no-repeat;
+    background-position: center;
+    background-size: contain;
+    box-shadow: none;
+    opacity: .63;
+    --mems-particle-sway: 23px;
+    animation-name: mems-seasonal-float-down;
+  }
+  .mems-seasonal-snow:is([data-particles="ghost"],[data-particles="songkran"],[data-particles="krathong"]) i:nth-child(odd) {
+    --mems-particle-sway: -23px;
+  }
+  .mems-seasonal-snow[data-particles="ghost"] i {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 21V11c0-5 3-8 8-8s8 3 8 8v10l-3-3-2 3-3-3-3 3-2-3z' fill='%23faf5ff' stroke='%238e81a4' stroke-width='1'/%3E%3Ccircle cx='9.3' cy='11' r='1.1' fill='%23514465'/%3E%3Ccircle cx='14.7' cy='11' r='1.1' fill='%23514465'/%3E%3Cpath d='M10 14q2 2 4 0' fill='none' stroke='%23514465' stroke-width='1' stroke-linecap='round'/%3E%3C/svg%3E");
+  }
+  .mems-seasonal-snow[data-particles="songkran"] i:nth-child(odd) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='%23fffbec' stroke='%23a7bda8' stroke-width='.6'%3E%3Cellipse cx='12' cy='7' rx='3' ry='5'/%3E%3Cellipse cx='17' cy='11' rx='5' ry='3' transform='rotate(-18 17 11)'/%3E%3Cellipse cx='15' cy='16' rx='3' ry='5' transform='rotate(-36 15 16)'/%3E%3Cellipse cx='9' cy='16' rx='3' ry='5' transform='rotate(36 9 16)'/%3E%3Cellipse cx='7' cy='11' rx='5' ry='3' transform='rotate(18 7 11)'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='2.4' fill='%23edbf69'/%3E%3C/svg%3E");
+  }
+  .mems-seasonal-snow[data-particles="songkran"] i:nth-child(even) {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3C8 9 5 12 5 16a7 7 0 0 0 14 0c0-4-3-7-7-13Z' fill='%237bcfea' stroke='%235badcd'/%3E%3Cpath d='M8 16c0-2 1-3 2-4' stroke='%23e1fbff' stroke-width='1.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+  }
+  .mems-seasonal-snow[data-particles="krathong"] i {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 24'%3E%3Cpath d='M14 9V5' stroke='%23b78557'/%3E%3Cpath d='M14 6c-4-2-1-5 0-6 2 2 3 4 0 6Z' fill='%23f4bd61'/%3E%3Cpath d='M3 15 6 21h16l3-6z' fill='%233c926a' stroke='%235fa98b'/%3E%3Cpath d='M3 15q1-8 6-3 1-7 5 0 4-7 5 0 5-5 6 3z' fill='%23e791b4'/%3E%3Cpath d='M4 23h20' stroke='%2375bbd1' stroke-width='1.1' stroke-linecap='round'/%3E%3C/svg%3E");
+  }
+  @keyframes mems-seasonal-float-down {
+    0% { transform: translate3d(0,-26px,0) rotate(-7deg); }
+    32% { transform: translate3d(var(--mems-particle-sway),32vh,0) rotate(8deg); }
+    66% { transform: translate3d(0,67vh,0) rotate(-9deg); }
+    100% { transform: translate3d(var(--mems-particle-sway),102vh,0) rotate(5deg); }
+  }
+  @media (max-width: 600px) {
+    /* Keep both water and flowers visible, but still cap mobile at 16 particles. */
+    .mems-seasonal-snow[data-particles="songkran"] i:nth-child(4n + 2) { display: block; }
+    .mems-seasonal-snow[data-particles="songkran"] i:nth-child(4n + 3) { display: none; }
+  }
+}

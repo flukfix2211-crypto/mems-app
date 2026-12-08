@@ -265,7 +265,8 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
   <link rel="stylesheet" href="mems-auth-theme.css?v=20261126-login-colors-1">
 <link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
   <link rel="stylesheet" href="mems-seasonal.css?v=6">
-  <script src="mems-seasonal.js?v=7" defer></script>
+  <link rel="stylesheet" href="mems-festival-scenes.css?v=2">
+  <script src="mems-seasonal.js?v=9" defer></script>
 </head>
 <body class="mems-home">
 
@@ -327,13 +328,16 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     <div class="mems-logo">MEMs</div>
     <div class="mems-sub">Medical Equipment Management Systems</div>
     <div class="mems-th">ระบบจัดการเครื่องมือแพทย์</div>
-    <span class="mems-seasonal-greeting" hidden><span data-seasonal-icon aria-hidden="true"></span><span data-seasonal-label></span><button type="button" data-seasonal-toggle hidden>หยุดหิมะ</button></span>
+    <span class="mems-seasonal-greeting" hidden><span data-seasonal-label></span><button type="button" data-seasonal-toggle hidden>หยุดหิมะ</button></span>
     <span class="mems-seasonal-art" aria-hidden="true" hidden>
+      <img class="mems-seasonal-scene" alt="" decoding="async" hidden>
       <svg class="mems-seasonal-illustration" viewBox="0 0 180 84" focusable="false"><use data-seasonal-illustration></use></svg>
     </span>
-    <span class="mems-seasonal-preview-notice" data-seasonal-preview-notice hidden>โหมดดูตัวอย่าง · <a href="index.html">กลับหน้าหลักปกติ</a></span>
+    <span class="mems-seasonal-preview-notice" data-seasonal-preview-notice hidden>โหมดดูตัวอย่าง · <a href="index.html">กลับหน้าหลักปกติ</a> · <a href="borrow.html" data-seasonal-preview-borrow>ดูที่หน้ายืม–คืน</a></span>
   </div>
 </header>
+<span class="mems-christmas-side mems-christmas-companion" aria-hidden="true"></span>
+<span class="mems-christmas-side mems-christmas-tree" aria-hidden="true"></span>
 <nav id="navMenu" class="nav-menu">
   <a href="dashboard.html" data-perm="dashboard"><span class="nm-icon"><svg class="mems-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v18h17M8 16v-5m5 5V7m5 9V4"/></svg></span> แดชบอร์ด</a>
   <a href="assets.html" data-perm="assets"><span class="nm-icon"><svg class="mems-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3h14v18H5zM8 7h8M8 11h8M8 15h5"/></svg></span> จัดการเครื่องมือในระบบ</a>
@@ -566,7 +570,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
   </div>
 </div>
 <script src="site-footer.js?v=1.1"></script>
-<script src="mascot.js?v=20261208-santa-1"></script>
+<script src="mascot.js?v=20261208-outfits-2"></script>
 <script src="mems-controls.js?v=20261117-office-1"></script>
 </body>
 </html>

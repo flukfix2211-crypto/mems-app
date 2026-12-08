@@ -61,6 +61,7 @@
     .ready-settings-list { padding:4px 16px; }
     .ready-setting-row { display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:13px 2px;border-bottom:1px solid #E9F3F5; }
     .seasonal-admin-actions { display:flex; flex-wrap:wrap; gap:.35rem .75rem; align-items:center; justify-content:flex-end; }
+    .seasonal-admin-actions [data-seasonal-costume-preview] { min-height: 34px; margin: 0; }
     .seasonal-admin-actions a { color:var(--a); font-size:.8125rem; font-weight:700; }
     .ready-setting-row:last-child { border-bottom:0; }
     .ready-setting-name { font-size:14px;font-weight:900; }
@@ -402,10 +403,10 @@ body{background:#0c6173!important;background-image:none!important}
 
 
 <script src="vendor/supabase.js"></script>
-<script src="mems-save-feedback.js?v=5"></script><script src="supabase-client.js?v=20261117-return-checks-1"></script>
+<script src="mems-save-feedback.js?v=6"></script><script src="supabase-client.js?v=20261117-return-checks-1"></script>
 <script src="auth.js?v=calibration-1"></script>
 <script src="mems-seasonal-preferences.js?v=2"></script>
-<script src="mems-seasonal-admin.js?v=2"></script>
+<script src="mems-seasonal-admin.js?v=3"></script>
 <script>
 let allUsers = [];
 let editingUserId = null; // null = create mode
