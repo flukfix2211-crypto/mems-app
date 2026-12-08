@@ -34,6 +34,55 @@
     if (entries.some(([value]) => String(value) === previous)) select.value = previous;
   }
 
+  function selectedFolder() {
+    if (get("calStorageKind").value === "general") return null;
+    if (!get("calFolder").value) throw new Error("กรุณาสร้างหรือเลือกโฟลเดอร์ปีงบประมาณ");
+    return get("calFolder").value;
+  }
+
+  function inFolder(query, folder = selectedFolder()) {
+    return folder ? query.eq("folder_id", folder) : query.is("folder_id", null);
+  }
+
+  async function loadFolders() {
+    const data = await fetchAllPages(() => supabase.from("mems_calibration_folders").select("id,fiscal_year").order("fiscal_year", { ascending: false }));
+    setOptions(get("calFolder"), data.map(folder => [folder.id, "📁 ปีงบประมาณ " + folder.fiscal_year]), "เลือกโฟลเดอร์ปีงบประมาณ");
+  }
+
+  async function storageChanged() {
+    const fiscal = get("calStorageKind").value === "fiscal";
+    get("calFolderLabel").hidden = !fiscal;
+    get("calFolderCreate").hidden = !fiscal;
+    ++queueRequest;
+    ++historyRequest;
+    tools = [];
+    historyRows = [];
+    page = 0;
+    activeTool = null;
+    pending = null;
+    editingRecordId = null;
+    showView("picker");
+    get("calStorageHint").textContent = fiscal
+      ? "ทะเบียนและผลสอบเทียบจะบันทึกแยกในโฟลเดอร์ปีงบประมาณที่เลือก"
+      : "ทะเบียนและผลสอบเทียบจะบันทึกในหมวดสอบเทียบทั่วไป";
+    if (!fiscal || get("calFolder").value) await loadDashboardMetrics();
+    else for (const id of ["calMetricTools", "calMetricRecords", "calMetricMonth"]) get(id).textContent = "—";
+  }
+
+  get("calStorageKind").addEventListener("change", guarded(storageChanged));
+  get("calFolder").addEventListener("change", guarded(storageChanged));
+  get("calCreateFolder").addEventListener("click", guarded(async () => {
+    const fiscalYear = Number(get("calNewFiscalYear").value);
+    if (!Number.isInteger(fiscalYear) || fiscalYear < 2500 || fiscalYear > 2700) throw new Error("กรุณาระบุปีงบประมาณ พ.ศ. 2500–2700");
+    const { data, error } = await supabase.from("mems_calibration_folders").insert({ fiscal_year: fiscalYear }).select("id").single();
+    if (error?.code === "23505") throw new Error("มีโฟลเดอร์ปีงบประมาณนี้แล้ว กรุณาเลือกจากรายการ");
+    if (error) throw error;
+    await loadFolders();
+    get("calFolder").value = data.id;
+    await storageChanged();
+    notify("สร้างโฟลเดอร์ปีงบประมาณ " + fiscalYear + " แล้ว");
+  }, get("calCreateFolder")));
+
   const signatureBlue = "#1554a3";
 
   function recolorSignature(dataUrl) {
@@ -320,6 +369,7 @@
   }
 
   async function openQueue() {
+    selectedFolder();
     showView("queue");
     const request = ++queueRequest;
     get("calQueueList").replaceChildren();
@@ -328,7 +378,7 @@
     get("calQueueNext").disabled = true;
     get("calQueueTitle").focus();
     notify("ค้นหาและเลือกเครื่องที่จะสอบเทียบ");
-    const data = await fetchAllPages(() => supabase.from("mems_calibration_tools").select("*").order("id"));
+    const data = await fetchAllPages(() => inFolder(supabase.from("mems_calibration_tools").select("*")).order("id"));
     if (request !== queueRequest) return;
     tools = data;
     const queueDepartments = [...new Set(tools.map(tool => tool.department))].sort((a,b) => a.localeCompare(b,"th"));
@@ -338,6 +388,7 @@
   }
 
   function openRegistration(method) {
+    selectedFolder();
     if (registerMethod !== method) get("calRegister").reset();
     registerMethod = method;
     get("calRegisterName").value = typeNames[method];
@@ -350,8 +401,8 @@
   async function registerTool() {
     const tool = Object.fromEntries([...new FormData(get("calRegister"))].map(([key, value]) => [key, value.trim()]));
     if (!tool.name || !tool.tool_code) throw new Error("กรุณากรอกชื่อและ ID เครื่องมือ");
-    const { error } = await supabase.from("mems_calibration_tools").insert({ ...tool, method: registerMethod });
-    if (error?.code === "23505") throw new Error("ID เครื่องมือนี้มีในทะเบียนสอบเทียบแล้ว");
+    const { error } = await supabase.from("mems_calibration_tools").insert({ ...tool, method: registerMethod, folder_id: selectedFolder() });
+    if (error?.code === "23505") throw new Error("ID เครื่องมือนี้มีในพื้นที่จัดเก็บที่เลือกแล้ว");
     if (error) throw error;
     get("calRegister").reset();
     get("calQueueSearch").value = "";
@@ -373,6 +424,7 @@
   }
 
   async function loadDashboardMetrics() {
+    const storageKey = get("calStorageKind").value + ":" + get("calFolder").value;
     const monthStart = today().slice(0, 7) + "-01";
     const [year, month] = monthStart.split("-").map(Number);
     const nextMonth = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
@@ -382,11 +434,12 @@
     get("calMetricMonthLabel").textContent = "ข้อมูลเดือน " + monthLabel;
 
     const results = await Promise.allSettled([
-      supabase.from("mems_calibration_tools").select("id", { count: "exact", head: true }),
-      supabase.from("mems_calibrations").select("id", { count: "exact", head: true }),
-      supabase.from("mems_calibrations").select("id", { count: "exact", head: true })
+      inFolder(supabase.from("mems_calibration_tools").select("id", { count: "exact", head: true })),
+      inFolder(supabase.from("mems_calibrations").select("id", { count: "exact", head: true })),
+      inFolder(supabase.from("mems_calibrations").select("id", { count: "exact", head: true }))
         .gte("calibrated_on", monthStart).lt("calibrated_on", nextMonth)
     ]);
+    if (storageKey !== get("calStorageKind").value + ":" + get("calFolder").value) return;
     const metricIds = ["calMetricTools", "calMetricRecords", "calMetricMonth"];
     const labels = ["จำนวนเครื่องในทะเบียน", "จำนวนประวัติใบรับรอง", "จำนวนผลสอบเทียบเดือนนี้"];
     results.forEach((result, index) => {
@@ -399,7 +452,7 @@
   }
 
   function historyQuery(columns, options, criteria) {
-    let query = supabase.from("mems_calibrations").select(columns, options)
+    let query = inFolder(supabase.from("mems_calibrations").select(columns, options))
       .order("calibrated_on", { ascending: false }).order("id", { ascending: false });
     if (criteria.department) query = query.eq("department", criteria.department);
     if (criteria.equipmentType) query = query.eq("equipment_type", criteria.equipmentType);
@@ -569,6 +622,7 @@
   }
 
   async function openHistory() {
+    selectedFolder();
     showView("history");
     await refreshFilters();
     await applyFilters();
@@ -976,6 +1030,7 @@
       .sort((left, right) => left.localeCompare(right, "th"));
     setOptions(get("calRegisterDepartment"), departments.map(name => [name, name]), "เลือกหน่วยงาน");
     setOptions(get("calQueueType"), Object.entries(typeNames), "ทุกประเภท");
+    await loadFolders();
     populateCalibrationTypes();
     get("calWorkspace").hidden = false;
     notify("เลือกประเภทเครื่องมือเพื่อเริ่มลงทะเบียน");
