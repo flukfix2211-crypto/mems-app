@@ -925,3 +925,8 @@ body:has(#calForm:not([hidden])) .pm-tabs button{min-height:36px;padding:5px 12p
   flex: 1 1 16rem;
   min-width: 0;
 }
+
+.cal-autofill-settings { margin: 12px 0; padding: 12px; border: 1px solid #b7d2df; border-radius: 12px; }
+.cal-autofill-settings summary { cursor: pointer; font-weight: 700; }
+.cal-autofill-settings label { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+.cal-autofill-settings input[type="checkbox"] { width: 20px; height: 20px; flex: 0 0 20px; }
