@@ -21,6 +21,16 @@
     return (Date.UTC(year, month - 1, day) - Date.UTC(year, known[0] - 1, known[1])) / 86400000;
   }
 
+  const seasonalArt = {
+    christmas: ['🎄', '🎅'],
+    'new-year': ['🎄', '🎅', '🎆'],
+    'lunar-new-year': ['🏮', '🧧'],
+    valentine: ['💝', '🌹'],
+    songkran: ['💦', '💧'],
+    halloween: ['🎃', '🦇'],
+    'loy-krathong': ['🪷', '🌕']
+  };
+
   const themes = [
     { id: 'christmas', label: 'สุขสันต์วันคริสต์มาส', icon: '🎄', includes: date => date >= 1208 && date <= 1226 },
     { id: 'new-year', label: 'Happy New Year', icon: '🎄', includes: date => date >= 1227 || date <= 105 },
@@ -71,7 +81,10 @@
   const previewNotice = document.querySelector('[data-seasonal-preview-notice]');
   const previewKey = new URLSearchParams(location.search).get('seasonal-preview');
   let preview = null;
-  const santa = greeting.querySelector('[data-seasonal-santa]');
+  const art = document.querySelector('.mems-seasonal-art');
+  const artPrimary = art.querySelector('[data-seasonal-art-primary]');
+  const artSecondary = art.querySelector('[data-seasonal-art-secondary]');
+  const artExtra = art.querySelector('[data-seasonal-art-extra]');
   const toggle = greeting.querySelector('[data-seasonal-toggle]');
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let paused = false;
@@ -79,12 +92,13 @@
   let winter = false;
   const snow = document.querySelector('.mems-home > .mems-seasonal-snow');
   // Small, staggered flakes. Reuse the elements across seasonal transitions.
-  if (snow) for (let i = 0; i < 12; i += 1) {
+  const flakeCount = 30;
+  if (snow) for (let i = 0; i < flakeCount; i += 1) {
     const flake = document.createElement('i');
-    flake.style.setProperty('--flake-x', `${3 + (i * 41) % 94}%`);
-    flake.style.setProperty('--flake-size', `${2 + i % 3}px`);
+    flake.style.setProperty('--flake-x', `${(i + 0.3 + (i * 7 % 5) / 10) * 100 / flakeCount}%`);
+    flake.style.setProperty('--flake-size', `${2 + i % 4}px`);
     flake.style.setProperty('--flake-time', `${16 + (i * 7) % 11}s`);
-    flake.style.setProperty('--flake-delay', `-${1 + (i * 11) % 25}s`);
+    flake.style.setProperty('--flake-delay', `-${1 + (i * 11) % 29}s`);
     snow.append(flake);
   }
 
@@ -124,6 +138,7 @@
     if (!theme) {
       delete header.dataset.seasonalTheme;
       greeting.hidden = true;
+      art.hidden = true;
       winter = false;
       renderSnow();
       return;
@@ -131,7 +146,12 @@
     if (header.dataset.seasonalTheme === theme.id && label.textContent === theme.label) return;
     winter = theme.id === 'christmas' || theme.id === 'new-year';
     renderSnow();
-    santa.hidden = !winter;
+    const [primary, secondary, extra] = seasonalArt[theme.id];
+    artPrimary.textContent = primary;
+    artSecondary.textContent = secondary;
+    artExtra.textContent = extra || '';
+    artExtra.hidden = !extra;
+    art.hidden = false;
     label.lang = ['new-year', 'halloween'].includes(theme.id) ? 'en' : 'th';
     icon.textContent = theme.icon;
     label.textContent = theme.label;
