@@ -144,16 +144,12 @@
     color: inherit;
     font-size: .67rem;
   }
-  .mems-seasonal-art [data-seasonal-art-primary] {
-    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
-    font-size: clamp(2rem, 6vw, 3.5rem);
-    line-height: 1.3;
-  }
-  .mems-seasonal-art [data-seasonal-art-secondary],
-  .mems-seasonal-art [data-seasonal-art-extra] {
-    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
-    font-size: clamp(1.7rem, 5vw, 3rem);
-    line-height: 1.3;
+  .mems-seasonal-illustration {
+    display: block;
+    width: clamp(125px, 16vw, 178px);
+    height: auto;
+    overflow: visible;
+    transform-origin: center;
   }
   @media (min-width: 761px) {
     body.mems-home > .header[data-seasonal-theme] .header-body {
@@ -215,5 +211,78 @@
     }
     .mems-winter-garland { height: 24px; }
     .mems-winter-village { height: 38px; }
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  body.mems-home > .header[data-seasonal-theme]:not(.mems-seasonal-motion-paused) .mems-seasonal-illustration {
+    animation: mems-seasonal-drift 6s ease-in-out infinite;
+  }
+  body.mems-home > .header:is([data-seasonal-theme="christmas"], [data-seasonal-theme="new-year"]):not(.mems-seasonal-motion-paused) .mems-seasonal-illustration {
+    animation: mems-seasonal-glow 5s ease-in-out infinite;
+  }
+  body.mems-home > .header[data-seasonal-theme="lunar-new-year"]:not(.mems-seasonal-motion-paused) .mems-seasonal-illustration {
+    transform-origin: center 10%;
+    animation: mems-seasonal-lantern 6s ease-in-out infinite;
+  }
+  .mems-seasonal-motion-paused .mems-seasonal-greeting [data-seasonal-icon] { animation: none; }
+  .mems-seasonal-snow[data-particles="paper"] i {
+    height: calc(var(--flake-size) * 1.55);
+    border-radius: 1px;
+    background: #ef5964;
+    box-shadow: none;
+    opacity: .68;
+    animation-name: mems-seasonal-paper-fall;
+  }
+  .mems-seasonal-snow[data-particles="paper"] i:nth-child(3n) { background: #bd3148; }
+  @keyframes mems-seasonal-drift {
+    0%,100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+  }
+  @keyframes mems-seasonal-lantern {
+    0%,100% { transform: rotate(-2deg); }
+    50% { transform: rotate(2deg); }
+  }
+  @keyframes mems-seasonal-glow {
+    0%,100% { filter: brightness(1); }
+    50% { filter: brightness(1.18); }
+  }
+  @keyframes mems-seasonal-paper-fall {
+    0% { transform: translate3d(0,-8px,0) rotate(0); }
+    45% { transform: translate3d(-17px,45vh,0) rotate(175deg); }
+    100% { transform: translate3d(12px,102vh,0) rotate(390deg); }
+  }
+}
+
+.mems-festival-trim { display: none; }
+@media screen {
+  .mems-home > .header .mems-festival-trim:not([hidden]) {
+    display: block;
+    position: absolute;
+    pointer-events: none;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, transparent 8%, var(--season-accent) 30%, transparent 50%, var(--season-accent) 70%, transparent 92%);
+    opacity: .65;
+  }
+  .mems-home > .header[data-seasonal-theme="loy-krathong"] .mems-festival-trim:not([hidden]),
+  .mems-home > .header[data-seasonal-theme="songkran"] .mems-festival-trim:not([hidden]) {
+    height: 5px;
+    background: linear-gradient(0deg,#3e86a8,transparent);
+  }
+  .mems-festival-trim svg { display: none; }
+  @media (min-width: 1320px) {
+    .mems-festival-trim svg {
+      display: block;
+      position: absolute;
+      bottom: 0;
+      width: min(9vw, 135px);
+      max-height: 70px;
+      opacity: .8;
+    }
+    .mems-festival-trim svg:first-child { left: 0; }
+    .mems-festival-trim svg:last-child { right: 0; transform: scaleX(-1); }
   }
 }

@@ -84,14 +84,13 @@
   const previewKey = new URLSearchParams(location.search).get('seasonal-preview');
   let preview = null;
   const art = document.querySelector('.mems-seasonal-art');
-  const artPrimary = art.querySelector('[data-seasonal-art-primary]');
-  const artSecondary = art.querySelector('[data-seasonal-art-secondary]');
-  const artExtra = art.querySelector('[data-seasonal-art-extra]');
+  const artGlyph = art.querySelector('[data-seasonal-illustration]');
+  const trim = header.querySelector('.mems-festival-trim');
   const toggle = greeting.querySelector('[data-seasonal-toggle]');
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let paused = false;
   try { paused = localStorage.getItem('mems-seasonal-snow-paused') === '1'; } catch {}
-  let winter = false;
+  let currentTheme = null;
   const snow = document.querySelector('.mems-home > .mems-seasonal-snow');
   // Small, staggered flakes. Reuse the elements across seasonal transitions.
   const flakeCount = 30;
@@ -104,18 +103,27 @@
     snow.append(flake);
   }
 
-  function renderSnow() {
-    toggle.hidden = !winter || motion.matches;
-    if (snow) snow.hidden = toggle.hidden || paused;
-    toggle.textContent = paused ? 'เปิดหิมะ' : 'หยุดหิมะ';
+  function renderMotion() {
+    const id = currentTheme?.id;
+    const winter = id === 'christmas' || id === 'new-year';
+    const paper = id === 'lunar-new-year';
+    const kind = winter ? 'snow' : paper ? 'paper' : '';
+    toggle.hidden = !id || motion.matches;
+    if (snow) {
+      snow.hidden = !kind || toggle.hidden || paused;
+      snow.dataset.particles = kind;
+    }
+    header.classList.toggle('mems-seasonal-motion-paused', paused || motion.matches);
+    const name = winter ? 'หิมะ' : paper ? 'กระดาษโปรย' : 'เอฟเฟกต์';
+    toggle.textContent = (paused ? 'เปิด' : 'หยุด') + name;
   }
 
   toggle.addEventListener('click', () => {
     paused = !paused;
     try { if (!preview) localStorage.setItem('mems-seasonal-snow-paused', paused ? '1' : '0'); } catch {}
-    renderSnow();
+    renderMotion();
   });
-  motion.addEventListener('change', renderSnow);
+  motion.addEventListener('change', renderMotion);
 
   let preferences = null;
   let authenticated = false;
@@ -141,18 +149,18 @@
       delete header.dataset.seasonalTheme;
       greeting.hidden = true;
       art.hidden = true;
-      winter = false;
-      renderSnow();
+      trim.hidden = true;
+      currentTheme = null;
+      renderMotion();
       return;
     }
     if (header.dataset.seasonalTheme === theme.id && label.textContent === theme.label) return;
-    winter = theme.id === 'christmas' || theme.id === 'new-year';
-    renderSnow();
-    const [primary, secondary, extra] = seasonalArt[theme.id];
-    artPrimary.textContent = primary;
-    artSecondary.textContent = secondary;
-    artExtra.textContent = extra || '';
-    artExtra.hidden = !extra;
+    currentTheme = theme;
+    renderMotion();
+    const illustration = 'mems-seasonal-illustrations.svg?v=1#' + theme.id;
+    artGlyph.setAttribute('href', illustration);
+    trim.hidden = ['christmas', 'new-year'].includes(theme.id);
+    if (!trim.hidden) trim.querySelectorAll('use').forEach(glyph => glyph.setAttribute('href', illustration));
     art.hidden = false;
     label.lang = ['new-year', 'halloween'].includes(theme.id) ? 'en' : 'th';
     icon.textContent = theme.icon;

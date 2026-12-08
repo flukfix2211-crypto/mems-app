@@ -264,8 +264,8 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 
   <link rel="stylesheet" href="mems-auth-theme.css?v=20261126-login-colors-1">
 <link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
-  <link rel="stylesheet" href="mems-seasonal.css?v=5">
-  <script src="mems-seasonal.js?v=6" defer></script>
+  <link rel="stylesheet" href="mems-seasonal.css?v=6">
+  <script src="mems-seasonal.js?v=7" defer></script>
 </head>
 <body class="mems-home">
 
@@ -301,6 +301,10 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <header class="header">
   <span class="mems-winter-garland" aria-hidden="true"></span>
   <span class="mems-winter-village" aria-hidden="true"></span>
+  <span class="mems-festival-trim" aria-hidden="true" hidden>
+    <svg viewBox="0 0 180 84" focusable="false"><use></use></svg>
+    <svg viewBox="0 0 180 84" focusable="false"><use></use></svg>
+  </span>
   <div class="header-top" style="flex-wrap:wrap;gap:8px">
     <div style="display:flex;align-items:center;gap:8px;min-width:0">
       <button id="menuBtn" class="icon-btn" aria-haspopup="true" aria-expanded="false" onclick="toggleNavMenu(event)" title="เมนู"><svg class="mems-icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
@@ -325,7 +329,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
     <div class="mems-th">ระบบจัดการเครื่องมือแพทย์</div>
     <span class="mems-seasonal-greeting" hidden><span data-seasonal-icon aria-hidden="true"></span><span data-seasonal-label></span><button type="button" data-seasonal-toggle hidden>หยุดหิมะ</button></span>
     <span class="mems-seasonal-art" aria-hidden="true" hidden>
-      <span data-seasonal-art-primary></span><span data-seasonal-art-secondary></span><span data-seasonal-art-extra hidden></span>
+      <svg class="mems-seasonal-illustration" viewBox="0 0 180 84" focusable="false"><use data-seasonal-illustration></use></svg>
     </span>
     <span class="mems-seasonal-preview-notice" data-seasonal-preview-notice hidden>โหมดดูตัวอย่าง · <a href="index.html">กลับหน้าหลักปกติ</a></span>
   </div>
