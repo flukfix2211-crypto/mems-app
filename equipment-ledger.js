@@ -40,6 +40,7 @@
             returnId: null,
             completed: false,
             incomplete: ambiguous,
+            opening: Boolean(e.isOpening),
             segments: [{ ward: e.ward, start: e.ts, end: null }],
           };
         } else if (e.isTransfer) {
@@ -71,7 +72,7 @@
     return { sessions: sessions.sort((a, b) => b.start - a.start), anomalies };
   }
   function clipped(session, start, end, now = new Date(), ward = "") {
-    if (session.incomplete) return 0;
+    if (session.incomplete || session.opening) return 0;
     return session.segments.reduce(
       (sum, s) =>
         sum +
@@ -106,6 +107,7 @@
     const completed = relevant.filter(
       (s) =>
         s.completed &&
+        !s.opening &&
         !s.incomplete &&
         within(s.end) &&
         (!filters.ward || s.returnWard === filters.ward),
@@ -131,7 +133,7 @@
           (!filters.ward || p.ward === filters.ward) &&
           within(p.ts),
       ).length,
-      borrowed: ev.filter((e) => e.isBorrow).length,
+      borrowed: ev.filter((e) => e.isBorrow && !e.isOpening).length,
       returned: ev.filter((e) => e.isReturn).length,
       completed: completed.length,
       outstanding: outstanding.length,

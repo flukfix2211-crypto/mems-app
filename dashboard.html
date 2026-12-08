@@ -1063,7 +1063,7 @@ body>.section-label,.main>.section-label,.content>.section-label,#viewHome>.sect
 <script src="equipment-photos.js?v=20261023-1"></script>
 <script src="round-high-flow.js?v=20261203-1"></script>
 <script src="equipment-status.js?v=20261203-photos-1"></script>
-<script src="reports.js?v=20261104-print-1"></script>
+<script src="reports.js?v=20261208-opening-balance-1"></script>
 <script>
 /* ============================================================ RECORD MAPPING (borrow_records -> shape เดิมจาก GAS getRecords()) ============================================================ */
 function isoToSlashDate(iso) {
@@ -1377,7 +1377,7 @@ function mergePrepareHistory(preparedItems, records) {
       status: 'ยืมแล้ว',
       isDelivery: true
     }));
-  return preparedItems.concat(deliveredItems)
+  return preparedItems.filter(item => !rptIsOpeningPreparation(item)).concat(deliveredItems)
     .sort((a, b) => (Date.parse(b.timestamp) || 0) - (Date.parse(a.timestamp) || 0));
 }
 
@@ -1558,7 +1558,7 @@ function monthlyServiceEquipmentKey(value) {
 
 function monthlyConfirmedSendIds(records, preparations) {
   const machineKey = (type, number) => memsMachineKey(type, number);
-  const borrowRows = records.filter(r => String(r['ประเภท (ยืม/คืน)'] || '').includes('ยืม') &&
+  const borrowRows = records.filter(r => !rptIsOpeningBorrow(r) && String(r['ประเภท (ยืม/คืน)'] || '').includes('ยืม') &&
     !String(r['ประเภท (ยืม/คืน)'] || '').includes('คืน'));
   const byId = new Map(borrowRows.map(r => [String(r._rowIndex), r]));
   const confirmed = new Set();
@@ -2219,6 +2219,7 @@ function computeDailyTrend(days) {
   }
   const byDate = Object.fromEntries(out.map(o => [o.date, o]));
   allRecords.forEach(r => {
+    if (rptIsOpeningBorrow(r)) return;
     const bucket = byDate[r['วันที่']];
     if (!bucket) return;
     const type = String(r['ประเภท (ยืม/คืน)']);
@@ -3571,7 +3572,7 @@ async function renderKpiData() {
 
   const borrowed = equipStatus.filter(e => e.isBorrowed);
   const free     = equipStatus.filter(e => !e.isBorrowed);
-  const todayRecs = allRecords.filter(r => String(r['วันที่']||'').includes(todayStr));
+  const todayRecs = allRecords.filter(r => !rptIsOpeningBorrow(r) && String(r['วันที่']||'').includes(todayStr));
   const todayBorrow = todayRecs.filter(r => String(r['ประเภท (ยืม/คืน)']).includes('ยืม')).length;
   const todayReturn = todayRecs.filter(r => String(r['ประเภท (ยืม/คืน)']).includes('คืน')).length;
 
@@ -3642,7 +3643,7 @@ async function renderKpiData() {
     `<span style="color:rgba(239,68,68,.5);font-weight:800">✕ ${c2Counts.sold}</span> จำหน่าย`;
 
   // Recent
-  const recent = [...allRecords].sort((a,b) => (parseThaiDT(b)||0) - (parseThaiDT(a)||0)).slice(0,6);
+  const recent = allRecords.filter(r => !rptIsOpeningBorrow(r)).sort((a,b) => (parseThaiDT(b)||0) - (parseThaiDT(a)||0)).slice(0,6);
   document.getElementById('kpiRecent').innerHTML = recent.length ? recent.map(r => {
     const b = String(r['ประเภท (ยืม/คืน)']).includes('ยืม');
     const dt = parseThaiDT(r);
@@ -3714,7 +3715,7 @@ function renderKpiInsights() {
   mount('kiMap', active.length ? '<p class="ki-note">10 หน่วยงานที่ยืมมากที่สุด · '+active.length+' เครื่องกำลังยืมทั้งหมด</p><div class="ki-scroll"><table><thead><tr><th>หน่วยงาน</th>'+types.map(t=>'<th>'+esc(t)+'</th>').join('')+'<th>รวม</th></tr></thead><tbody>'+wards.slice(0,10).map(([w,es])=>'<tr><th>'+esc(w)+'</th>'+types.map(t=>{const n=es.filter(e=>e.equipment===t).length;return '<td style="background:rgba(8,101,114,'+(n?(.12+.55*n/maxCell):0)+');color:'+(n/maxCell>.55?'#fff':'#193e46')+'">'+n+'</td>';}).join('')+'<td><b>'+es.length+'</b></td></tr>').join('')+'</tbody></table></div>' : '<p>ยังไม่มีรายการยืม</p>');
   const zone = d => new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).format(d);
   const today = zone(new Date());
-  const valid = allRecords.map(r=>({r,d:parseThaiDT(r)})).filter(x=>x.d instanceof Date && Number.isFinite(+x.d));
+  const valid = allRecords.filter(r => !rptIsOpeningBorrow(r)).map(r=>({r,d:parseThaiDT(r)})).filter(x=>x.d instanceof Date && Number.isFinite(+x.d));
   const todayRows = valid.filter(x=>zone(x.d)===today);
   const shifts = ['เช้า','บ่าย','ดึก'];
   let unknownShift=0;
