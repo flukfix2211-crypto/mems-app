@@ -353,21 +353,28 @@ function memsConfirmUnreturnedEquipment(items) {
           : "หน่วยงานนี้ไม่มีเครื่องที่กำลังยืม";
       el.append(p);
     }
+    const returnLabels = new Map();
     if (S.action === "return" && source.length) {
-      const types = [...new Set(source.map(item => item.equipment))].sort((a, b) => a.localeCompare(b, "th"));
-      if (!types.includes(returnType)) returnType = null;
+      for (const item of source) {
+        const typeKey = memsTypeKey(item.equipment);
+        if (!returnLabels.has(typeKey)) {
+          returnLabels.set(typeKey, typeKey === "syringe pump" ? "Syringe Pump" : item.equipment);
+        }
+      }
+      const types = [...returnLabels].sort((a, b) => a[1].localeCompare(b[1], "th"));
+      if (!returnLabels.has(returnType)) returnType = null;
       const prompt = document.createElement("p");
       prompt.textContent = "เลือกประเภทเครื่องที่จะคืน";
       el.append(prompt);
       const choices = document.createElement("div");
       choices.className = "lifecycle-grid lifecycle-return-types";
       el.append(choices);
-      for (const type of types) {
+      for (const [typeKey, type] of types) {
         const choice = button(type, () => {
           if (saving) return;
-          returnType = type;
+          returnType = typeKey;
           renderWard();
-        }, type === returnType);
+        }, typeKey === returnType);
         const original = [...document.querySelectorAll(".equip-grid .equip-btn")]
           .find(item => memsTypeKey(item.dataset.e) === memsTypeKey(type));
         const sample = original?.querySelector(".ei, .ei-fb");
@@ -387,16 +394,19 @@ function memsConfirmUnreturnedEquipment(items) {
         choice.dataset.returnType = type;
         choice.classList.remove("lifecycle-number");
         choice.classList.add("equip-btn", "lifecycle-return-type");
-        choice.setAttribute("aria-current", String(type === returnType));
+        choice.setAttribute("aria-current", String(typeKey === returnType));
         choice.removeAttribute("aria-pressed");
         choice.setAttribute("aria-label", "เลือกประเภทคืน " + type);
         choices.append(choice);
       }
     }
     const groups = new Map();
-    source.filter(item => S.action !== "return" || item.equipment === returnType).forEach((i) => {
-      if (!groups.has(i.equipment)) groups.set(i.equipment, []);
-      groups.get(i.equipment).push(i);
+    source.forEach((i) => {
+      const typeKey = memsTypeKey(i.equipment);
+      if (S.action === "return" && typeKey !== returnType) return;
+      const label = S.action === "return" ? returnLabels.get(typeKey) : i.equipment;
+      if (!groups.has(label)) groups.set(label, []);
+      groups.get(label).push(i);
     });
     groups.forEach((items, type) => {
       const h = document.createElement("h4");
@@ -602,7 +612,7 @@ function memsConfirmUnreturnedEquipment(items) {
       if (items.length > limit(items))
         throw new Error("เกินจำนวนเครื่องสูงสุดต่อครั้ง");
       selected = new Map(items.map((i) => [key(i), i]));
-      if (S.action === "return") returnType = items[0]?.equipment || null;
+      if (S.action === "return") returnType = items[0] ? memsTypeKey(items[0].equipment) : null;
       renderWard();
     };
     memsApplyQrReturnSelection = async function () {
