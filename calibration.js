@@ -108,7 +108,12 @@
   let pending;
   let historyRequest = 0;
   let historyRows = [];
-  const notify = message => { status.textContent = message; };
+  let statusTimer;
+  const notify = message => {
+    clearTimeout(statusTimer);
+    status.textContent = message;
+    if (message) statusTimer = setTimeout(() => { status.textContent = ""; }, 8000);
+  };
   const display = value => Number.isFinite(value)
     ? formatter.format(Math.abs(value) < 0.00005 ? 0 : value) : "—";
   const dateLabel = date => new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeZone: "UTC" })
@@ -314,7 +319,7 @@
 
   async function storageChanged() {
     const fiscal = get("calStorageKind").value === "fiscal";
-    const keepHistory = !get("calHistory").hidden && (!fiscal || get("calFolder").value);
+    const keepQueue = !get("calQueue").hidden && (!fiscal || get("calFolder").value);
     get("calFolderLabel").hidden = !fiscal;
     get("calFolderCreate").hidden = !fiscal;
     ++queueRequest;
@@ -328,11 +333,11 @@
     activeTool = null;
     pending = null;
     editingRecordId = null;
-    if (!keepHistory) showView("picker");
+    if (!keepQueue) showView("picker");
     get("calStorageHint").textContent = fiscal
       ? "ทะเบียนและผลสอบเทียบจะบันทึกแยกในโฟลเดอร์ปีงบประมาณที่เลือก"
       : "ทะเบียนและผลสอบเทียบจะบันทึกในหมวดสอบเทียบทั่วไป";
-    if (keepHistory) await openHistory();
+    if (keepQueue) await openQueue();
     if (!fiscal || get("calFolder").value) await loadDashboardMetrics();
     else for (const id of ["calMetricTools", "calMetricRecords", "calMetricMonth"]) get(id).textContent = "—";
   }
@@ -621,12 +626,6 @@
       : "ยังไม่มีรายชื่อใน PM · กรุณาเพิ่มรายชื่อใน PM ก่อน";
   }
 
-  function assetLabel(asset) {
-    return [asset.name || asset.type, asset.tool_code || asset.asset_id,
-      asset.inventory_no || asset.asset_code, [asset.manufacturer, asset.model].filter(Boolean).join(" "),
-      asset.serial_number && "S/N " + asset.serial_number].filter(Boolean).join(" · ");
-  }
-
   let queuePreviewTool = null;
 
   function openQueuePreview(tool) {
@@ -722,14 +721,20 @@
   }
 
   async function openQueue() {
-    selectedFolder();
+    if (get("calStorageKind").value === "fiscal" && !get("calFolder").value) {
+      openPicker();
+      get("calFolder").focus();
+      notify("เลือกหรือสร้างโฟลเดอร์ปีงบประมาณ แล้วเปิดคิวสอบเทียบ");
+      return;
+    }
     showView("queue");
     const request = ++queueRequest;
     get("calQueueList").replaceChildren();
     get("calQueueCount").textContent = "กำลังโหลดทะเบียน…";
     get("calQueuePrev").disabled = true;
     get("calQueueNext").disabled = true;
-    get("calQueueTitle").focus();
+    get("calQueueTitle").focus({ preventScroll: true });
+    window.scrollTo(0, 0);
     notify("ค้นหาและเลือกเครื่องที่จะสอบเทียบ");
     const data = await fetchAllPages(() => inFolder(supabase.from("mems_calibration_tools").select("*")).order("id"));
     if (request !== queueRequest) return;
@@ -863,13 +868,6 @@
     setOptions(get("calFilterDepartment"), data.departments.map(name => [name, name]), "ทุกหน่วยงาน");
     const typeSelect = get("calFilterType");
     setOptions(typeSelect, data.equipment_types.map(name => [name, name]), "ทุกประเภท");
-    get("calHistoryTypes").replaceChildren(...Array.from(typeSelect.options, option => {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.dataset.type = option.value;
-      button.textContent = option.text;
-      return button;
-    }));
   }
 
   async function loadDashboardMetrics() {
@@ -900,9 +898,43 @@
     });
   }
 
+  // History browsing is independent of the active registration folder.
+  let historyScope = "all";
+  let ascending = false;
+  let summaryRequest = 0;
+  async function refreshSummary() {
+    const request = ++summaryRequest;
+    const last = Date.parse(today() + "T00:00:00Z");
+    const days = Array.from({ length: 12 }, (_, i) =>
+      new Date(last - (11 - i) * 86400000).toISOString().slice(0, 10));
+    const total = () => supabase.from("mems_calibrations").select("id", { count: "exact", head: true });
+    const [general, annual, recent] = await Promise.allSettled([
+      total().is("folder_id", null), total().not("folder_id", "is", null),
+      fetchAllPages(() => supabase.from("mems_calibrations").select("calibrated_on,folder_id")
+        .gte("calibrated_on", days[0]).lte("calibrated_on", days.at(-1)).order("id"))
+    ]);
+    if (request !== summaryRequest) return;
+    const g = general.value?.count, a = annual.value?.count;
+    const counts = [g == null || a == null ? null : g + a, g, a];
+    const daily = recent.status === "fulfilled" ? counts.map(() => days.map(() => 0)) : null;
+    for (const row of recent.value || []) {
+      const i = days.indexOf(row.calibrated_on);
+      if (i >= 0) {
+        daily[0][i]++;
+        daily[row.folder_id ? 2 : 1][i]++;
+      }
+    }
+    CalStudio.summary(counts, daily);
+  }
+
   function historyQuery(columns, options, criteria) {
-    let query = inFolder(supabase.from("mems_calibrations").select(columns, options))
-      .order("calibrated_on", { ascending: false }).order("id", { ascending: false });
+    let query = supabase.from("mems_calibrations").select(columns, options)
+      .order("calibrated_on", { ascending: criteria.ascending }).order("id", { ascending: false });
+    if (criteria.scope === "general") query = query.is("folder_id", null);
+    if (criteria.scope === "annual") query = criteria.folder
+      ? query.eq("folder_id", criteria.folder) : query.not("folder_id", "is", null);
+    if (criteria.from) query = query.gte("calibrated_on", criteria.from);
+    if (criteria.until) query = query.lte("calibrated_on", criteria.until);
     if (criteria.department) query = query.eq("department", criteria.department);
     if (criteria.equipmentType) query = query.eq("equipment_type", criteria.equipmentType);
     for (const pattern of memsEquipmentSearchPatterns(criteria.search || "")) {
@@ -920,7 +952,7 @@
     historyRows = [];
     get("calCount").textContent = "กำลังโหลดรายการ…";
     const { data, count: total, error } = await historyQuery(
-      "id,calibrated_on,certificate_no,department,equipment_type,asset_snapshot", { count: "exact" }, filters
+      "id,folder_id,calibrated_on,certificate_no,department,equipment_type,asset_snapshot", { count: "exact" }, filters
     ).range(page * pageSize, (page + 1) * pageSize - 1);
     if (request !== historyRequest) return;
     if (error) {
@@ -931,24 +963,8 @@
     count = total ?? 0;
     historyRows = data;
     get("calCount").textContent = count ? "หน้า " + (page + 1) + " · " + count + " รายการ" : "ไม่พบรายการสอบเทียบ";
-    get("calList").replaceChildren(...data.map(row => {
-      const tr = document.createElement("tr");
-      for (const value of [dateLabel(row.calibrated_on), row.certificate_no, row.department,
-        row.equipment_type, assetLabel(row.asset_snapshot)]) tr.insertCell().textContent = value;
-      const actions = document.createElement("div");
-      actions.className = "cal-history-actions";
-      const editButton = document.createElement("button");
-      editButton.type = "button";
-      editButton.textContent = "รายละเอียด / แก้ไข";
-      editButton.dataset.edit = row.id;
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = "PDF / พิมพ์";
-      button.dataset.report = row.id;
-      actions.append(editButton, button, trashButton("record", row.id, row.certificate_no));
-      tr.insertCell().append(actions);
-      return tr;
-    }));
+    get("calList").replaceChildren(...data.map(row => CalStudio.renderRow(row,
+      dateLabel(row.calibrated_on), trashButton("record", row.id, row.certificate_no))));
     get("calPrev").disabled = page === 0;
     get("calNext").disabled = (page + 1) * pageSize >= count;
     get("calPrintFiltered").disabled = !count;
@@ -969,6 +985,7 @@
       p_kind: kind, p_id: id, p_restore: restore
     });
     if (error) throw error;
+    refreshSummary().catch(console.warn);
     loadDashboardMetrics().catch(console.warn);
   }
 
@@ -1056,6 +1073,12 @@
 
   function showView(view) {
     const views = { picker: "calPicker", register: "calRegister", registered: "calRegistered", queue: "calQueue", form: "calForm", history: "calHistory" };
+    get("calStorage").hidden = view === "history" || view === "form";
+    if (view !== "history") clearTimeout(searchTimer);
+    get("calLocation").textContent = {
+      picker: "ลงทะเบียนเครื่องมือ", register: "ลงทะเบียนเครื่องมือ", registered: "ทะเบียนเครื่องมือ",
+      queue: "คิวสอบเทียบ", history: "ประวัติการสอบเทียบ", form: "บันทึกผลสอบเทียบ"
+    }[view];
     for (const [key, id] of Object.entries(views)) get(id).hidden = key !== view;
     get("calNewTab").setAttribute("aria-pressed", String(["picker", "register", "registered"].includes(view)));
     get("calQueueTab").setAttribute("aria-pressed", String(view === "queue" || view === "form"));
@@ -1224,37 +1247,91 @@
     return true;
   }
 
-  get("calHistoryScope").addEventListener("change", guarded(async () => {
-    const folder = get("calHistoryScope").value;
-    get("calStorageKind").value = folder ? "fiscal" : "general";
-    if (folder) get("calFolder").value = folder;
-    await storageChanged();
-  }));
-
-  async function openHistory() {
-    const scope = get("calHistoryScope");
-    scope.replaceChildren(new Option("สอบเทียบทั่วไป", ""));
-    for (const option of get("calFolder").options) {
-      if (option.value) scope.add(new Option("สอบเทียบประจำปี · " + option.text, option.value));
+  let searchTimer;
+  function resetHistoryFilters() {
+    for (const id of ["calFilterDepartment","calFilterType","calHistorySearch","calFrom","calUntil","calHistoryScope"]) {
+      get(id).value = "";
     }
-    scope.value = selectedFolder() || "";
+  }
+
+  async function openHistory({ useActiveFolder = false } = {}) {
     showView("history");
-    await refreshFilters();
-    await applyFilters();
+    get("calHistoryTitle").focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+    const folders = [...get("calFolder").options].filter(o => o.value).map(o => [o.value, o.text]);
+    setOptions(get("calHistoryScope"), folders, "ทุกปีงบประมาณ");
+    if (historyScope === "annual" && useActiveFolder) {
+      get("calHistoryScope").value = selectedFolder() || "";
+    }
+    CalStudio.scopeChanged(historyScope);
+    refreshSummary().catch(console.warn);
+    await Promise.all([refreshFilters(), applyFilters()]);
   }
 
   async function applyFilters() {
+    clearTimeout(searchTimer);
+    const from = get("calFrom").value, until = get("calUntil").value;
+    get("calDates").classList.toggle("has-range", Boolean(from || until));
+    if (from && until && from > until) {
+      ++historyRequest;
+      get("calPrev").disabled = get("calNext").disabled = true;
+      get("calList").replaceChildren();
+      get("calCount").textContent = "กรุณาตรวจช่วงวันที่";
+      get("calPrintFiltered").disabled = true;
+      throw new Error("วันที่เริ่มต้นต้องไม่เกินวันที่สิ้นสุด");
+    }
     filters = {
+      scope: historyScope, folder: get("calHistoryScope").value, from, until, ascending,
       department: get("calFilterDepartment").value,
       equipmentType: get("calFilterType").value,
       search: get("calHistorySearch").value.trim()
     };
-    get("calHistoryTypes").querySelectorAll("button").forEach(button => {
-      button.setAttribute("aria-pressed", String(button.dataset.type === filters.equipmentType));
-    });
     page = 0;
     await loadHistory();
   }
+
+  get("calBegin").addEventListener("click", guarded(async () => {
+    // Only an explicit start action transfers the selected scope to the queue.
+    const scopeFolder = get("calHistoryScope").value;
+    const switching = historyScope === "general" ? get("calStorageKind").value !== "general"
+      : historyScope === "annual" && (get("calStorageKind").value !== "fiscal" || get("calFolder").value !== scopeFolder);
+    if (switching) {
+      get("calStorageKind").value = historyScope === "annual" ? "fiscal" : "general";
+      if (historyScope === "annual") get("calFolder").value = scopeFolder;
+      await storageChanged();
+    }
+    await openQueue();
+  }));
+  for (const id of ["calScopes", "calSummary"]) {
+    get(id).addEventListener("click", guarded(event => {
+      const tab = event.target.closest("[data-scope]");
+      if (!tab) return;
+      historyScope = tab.dataset.scope;
+      CalStudio.scopeChanged(historyScope);
+      return applyFilters();
+    }));
+  }
+  for (const id of ["calHistoryScope","calFilterType","calFilterDepartment","calFrom","calUntil"]) {
+    get(id).addEventListener("change", guarded(applyFilters));
+  }
+  get("calHistorySearch").addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    ++historyRequest;
+    get("calPrev").disabled = get("calNext").disabled = true;
+    get("calPrintFiltered").disabled = true;
+    searchTimer = setTimeout(guarded(applyFilters), 300);
+  });
+  get("calDates").onclick = () => {
+    const range = get("calRange");
+    range.hidden = !range.hidden;
+    get("calDates").setAttribute("aria-expanded", String(!range.hidden));
+  };
+  get("calResetFilters").onclick = guarded(() => { resetHistoryFilters(); return applyFilters(); });
+  get("calSort").onclick = guarded(() => {
+    ascending = !ascending;
+    get("calSort").parentElement.setAttribute("aria-sort", ascending ? "ascending" : "descending");
+    return applyFilters();
+  });
 
   function collectMeasurements() {
     return rowsByDevice.get(device.value).map((sheet, i) => {
@@ -1346,13 +1423,14 @@
     get("calSave").textContent = "บันทึกผลสอบเทียบ";
     get("calBack").textContent = "← กลับไปคิวสอบเทียบ";
     if (!wasEditing) {
-      get("calFilterDepartment").value = "";
-      get("calFilterType").value = "";
-      get("calHistorySearch").value = "";
+      resetHistoryFilters();
+      historyScope = selectedFolder() ? "annual" : "general";
+      ascending = false;
+      get("calSort").parentElement.setAttribute("aria-sort", "descending");
     }
     notify(wasEditing ? "แก้ไขรายการสอบเทียบแล้ว" : "บันทึกผลสอบเทียบแล้ว");
     try {
-      await openHistory();
+      await openHistory({ useActiveFolder: !wasEditing });
     } catch (historyError) {
       notify((wasEditing ? "แก้ไขรายการแล้ว" : "บันทึกผลสอบเทียบแล้ว") + " · โหลดประวัติไม่สำเร็จ: " + historyError.message);
     }
@@ -2011,8 +2089,13 @@
     }
   }, get("calSave")));
   get("calNewTab").addEventListener("click", openPicker);
+  get("calQueueRegister").addEventListener("click", openPicker);
   get("calPickerQueueButton").addEventListener("click", guarded(openQueue));
-  get("calPickerHistoryButton").addEventListener("click", guarded(openHistory));
+  get("calPickerHistoryButton").addEventListener("click", guarded(() => {
+    historyScope = selectedFolder() ? "annual" : "general";
+    resetHistoryFilters();
+    return openHistory({ useActiveFolder: true });
+  }));
   get("calBack").addEventListener("click", guarded(async () => {
     if (editingRecordId) {
       editingRecordId = null;
@@ -2032,12 +2115,6 @@
     if (button) openRegistration(button.dataset.calMethod);
   });
   get("calFilters").addEventListener("submit", guarded(applyFilters));
-  get("calHistoryTypes").addEventListener("click", guarded(event => {
-    const button = event.target.closest("button[data-type]");
-    if (!button) return;
-    get("calFilterType").value = button.dataset.type;
-    return applyFilters();
-  }));
   get("calPrev").addEventListener("click", guarded(() => { page--; return loadHistory(); }));
   get("calNext").addEventListener("click", guarded(() => { page++; return loadHistory(); }));
   get("calList").addEventListener("click", guarded(async event => {
@@ -2105,7 +2182,8 @@
     await loadAutofillPreferences(profile.id);
     populateCalibrationTypes();
     get("calWorkspace").hidden = false;
-    notify("เลือกประเภทเครื่องมือเพื่อเริ่มลงทะเบียน");
+    notify("");
+    openHistory().catch(error => notify(error.message || "โหลดประวัติไม่สำเร็จ"));
     loadDashboardMetrics().catch(error => {
       console.warn("โหลดภาพรวมงานสอบเทียบไม่สำเร็จ", error);
       for (const id of ["calMetricTools", "calMetricRecords", "calMetricMonth"]) {
