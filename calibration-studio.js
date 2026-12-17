@@ -107,15 +107,18 @@ function entry(cell, main, sub) {
     cell.append(small);
   }
 }
+function instrumentArt(type) {
+  const picture = [/infusion/i,/defib/i,/blood pressure|nibp/i,/patient monitor/i,/syringe/i,/thermo/i]
+    .findIndex(pattern => pattern.test(type));
+  return art(picture);
+}
 function renderRow(row, date, trash) {
   const tr = document.createElement("tr");
   const a = row.asset_snapshot || {};
-  const picture = [/infusion/i,/defib/i,/blood pressure|nibp/i,/patient monitor/i,/syringe/i,/thermo/i]
-    .findIndex(pattern => pattern.test(row.equipment_type));
   const first = tr.insertCell();
   const device = document.createElement("div");
   device.className = "studio-device";
-  device.innerHTML = art(picture);
+  device.innerHTML = instrumentArt(row.equipment_type);
   const label = document.createElement("div");
   const details = [a.name !== row.equipment_type && a.name, a.manufacturer, a.model,
     a.serial_number && "S/N " + a.serial_number].filter(Boolean).join(" · ");
@@ -152,5 +155,5 @@ function renderRow(row, date, trash) {
   };
   return tr;
 }
-return { summary, scopeChanged, renderRow };
+return { summary, scopeChanged, renderRow, instrumentArt };
 })();

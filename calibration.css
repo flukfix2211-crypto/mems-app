@@ -857,63 +857,185 @@ button.cal-back {
   .cal-picker .cal-type { min-height: 76px; }
 }
 
-/* Compact production calibration workspace */
-body:has(#calForm:not([hidden])) .pm-header{padding-block:5px}
-body:has(#calForm:not([hidden])) .pm-shell{margin-top:10px}
-body:has(#calForm:not([hidden])) #status{padding:6px 12px;margin-bottom:8px;font-size:12px}
-body:has(#calForm:not([hidden])) .pm-tabs{margin-bottom:10px}
-body:has(#calForm:not([hidden])) .pm-tabs button{min-height:36px;padding:5px 12px}
-#calForm{font-size:13px}
-#calForm .hero{margin:4px 0 8px;align-items:center}
-#calForm .hero h1{font-size:23px;margin:0}
-#calForm .hero p,#calForm .hero .pill{display:none}
-#calForm .cal-back{padding:4px 8px;font-size:12px}
-#calForm .card{padding:10px 12px;margin-bottom:8px;border-radius:8px;box-shadow:none}
-#calForm .card h2{font-size:14px}
-#calForm .cal-entry-overview{margin-top:7px;gap:10px;grid-template-columns:1fr 1.25fr}
-#calForm .cal-certificate-field{padding:8px 10px;font-size:12px}
-#calForm .cal-certificate-field input{min-height:32px;height:32px;font-size:15px;padding:4px 8px}
-#calForm .cal-certificate-field small{display:none}
-#calForm .cal-entry-equipment>h3{padding:5px 10px;font-size:12px}
-#calForm .cal-tool-summary{grid-template-columns:repeat(3,minmax(0,1fr));margin:0;padding:0;gap:0;border-radius:0;background:#f7fafb}
-#calForm .cal-tool-summary>div{padding:6px 10px;border:0}
-#calForm .cal-tool-summary dt{font-size:11px}
-#calForm .cal-tool-summary dd{font-size:13px;margin:2px 0}
-#calForm .cal-entry-work{padding:8px 10px}
-#calForm .cal-work-heading{padding-bottom:5px}
-#calForm .cal-work-heading>div>span{display:none}
-#calForm .cal-entry-fields{padding-top:5px;gap:5px 10px;grid-template-columns:repeat(2,minmax(0,1fr))}
-#calForm label{font-size:12px}
-#calForm .cal-entry-fields input,#calForm .cal-entry-fields textarea{min-height:32px;height:32px;margin-top:2px;padding:4px 8px;font-size:13px}
-#calForm .cal-entry-fields small{font-size:10px;margin:2px 0 0}
-#calForm section[aria-labelledby=measurements]>.section-head{margin-bottom:4px;align-items:center}
-#calForm section[aria-labelledby=measurements]>.section-head p{font-size:11px;display:inline;margin-right:10px}
-#calForm #sheets .sheet{margin-top:5px;padding:0;border:0;background:none}
-#calForm #sheets .section-head{margin-bottom:4px;align-items:center}
-#calForm #sheets h3{font-size:13px;margin:0}
-#calForm #sheets .unit input{height:28px;width:70px;min-height:28px}
-#calForm #sheets table{min-width:950px;table-layout:fixed}
-#calForm #sheets th{font-size:10px;padding:4px 2px}
-#calForm #sheets td{padding:3px 2px}
-#calForm #sheets td input{min-height:32px;height:32px;min-width:0;max-width:none;padding:3px;font-size:13px;border-radius:4px}
-#calForm #sheets td.calc{font-size:11px}
-#calForm #sheets .add{min-height:30px;margin-top:4px;padding:3px 8px;font-size:12px}
-#calForm .cal-standard-used{padding:7px 12px;margin-bottom:8px;gap:10px;grid-template-columns:180px 1fr;border-radius:8px}
-#calForm .cal-standard-used input{height:32px;min-height:32px;padding:4px 8px}
-#calForm .cal-standard-used-title h2{font-size:13px}
-#calForm section[aria-labelledby=uncertainty]{display:grid;grid-template-columns:170px 1fr;gap:4px 12px;align-items:start}
-#calForm section[aria-labelledby=uncertainty]>p{font-size:11px;grid-column:1;grid-row:2}
-#calForm #budgets{grid-column:2;grid-row:1 / span 2;display:flex;gap:12px;flex-wrap:wrap}
-#calForm #budgets .sheet{margin:0;flex:1;min-width:250px}
-#calForm #budgets h3{font-size:11px;margin:0 0 3px}
-#calForm #budgets .fields{grid-template-columns:repeat(4,1fr);gap:6px;margin:0}
-#calForm #budgets input{height:30px;min-height:30px;padding:3px 6px;margin-top:2px}
-#calForm details{margin:0;grid-column:1/-1;font-size:11px}
-#calForm>.cal-buttons{margin:6px 0;justify-content:flex-end;position:sticky;bottom:0;background:#f2f7f8;padding:6px 0;z-index:3}
-#calForm #calSave{min-height:38px;padding:6px 20px}
-@media(max-width:800px){#calForm .cal-entry-overview{grid-template-columns:1fr}#calForm section[aria-labelledby=uncertainty]{display:block}#calForm #budgets{margin-top:6px}#calForm .cal-standard-used{grid-template-columns:1fr}}
-@media(pointer:coarse){#calForm input,#calForm button,#calForm select{min-height:44px!important}}
-#calForm .cal-entry-fields select{display:block;width:100%;min-height:32px;height:32px;margin-top:2px;padding:4px 8px;font-size:13px;border:1px solid #b9cdd3;border-radius:8px;background:#fff}
+/* Calibration entry uses the same surfaces and type scale as history. */
+@media screen {
+  #calForm { --field:#dae2ef; font-size:.93rem; min-width:0 }
+  #calForm :is(.entry-path,.entry-title,.entry-heading,.entry-tools,.entry-instrument,.entry-cert,.entry-save,h2) {
+    display:flex; align-items:center; gap:10px;
+  }
+  #calForm :is(.entry-title,.entry-heading) {justify-content:space-between;flex-wrap:wrap}
+  html:has(#calForm:not([hidden])) {scroll-padding-bottom:130px}
+  #calForm .entry-path {flex-wrap:wrap;gap:8px 14px}
+  #calForm #calStartEntry {margin-left:auto;color:var(--brand);background:transparent;border:none;min-height:32px;padding:2px 0}
+  #calForm #calEntryNotice {margin:4px 0;color:var(--brand);font-size:.87rem}
+  #calForm #calEntryNotice:empty {display:none}
+  #calForm #calBack {color:var(--muted);background:none;border:0;font-weight:540;font-size:.88rem;min-height:32px;padding:0}
+  #calForm .entry-title {margin:10px 0 20px}
+  #calForm h1 {font-size:clamp(1.5rem,2.1vw,2rem);font-weight:700;margin:0}
+  #calForm h2 {font-size:1.07rem;font-weight:650;overflow-wrap:anywhere}
+  #calForm h2 svg {color:var(--brand);width:21px;height:21px;flex:none}
+  #calForm .card {padding:20px 22px;margin:0 0 16px}
+  #calForm label {font-size:.87rem;font-weight:540;min-width:0}
+  #calForm :is(input:not([type=checkbox]),select,textarea) {
+    min-width:0; width:100%; font-size:.95rem; border:1px solid var(--field)!important; border-radius:9px!important;
+    padding:8px 11px; height:42px; min-height:42px; color:var(--ink)!important; line-height:1.4;
+    font-weight:450; scroll-margin-block:90px 145px;
+  }
+  #calForm input[readonly] {background:#f5f7fb!important; color:#536582!important}
+  #calForm :is(input,select,textarea):focus {
+    border-color:var(--brand)!important;outline:3px solid #3458e81c!important;
+  }
+  #calForm button {font-size:.89rem;font-weight:560}
+  #calForm .entry-cert {white-space:nowrap;color:var(--muted)!important}
+  #calForm #calCertificate {width:clamp(174px,17vw,245px);margin:0;font-weight:650;color:var(--brand)!important}
+  #calForm #calCertificate:read-only {background:var(--light)!important;border-color:transparent!important}
+  #calForm .entry-profile {display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.2fr);gap:18px 24px}
+  #calForm .entry-device {border-right:1px solid var(--line);padding-right:20px;min-width:0}
+  #calToolArt svg {background:#f1f5fc;border-radius:12px;width:48px;height:48px;display:block;color:var(--brand)}
+  #calForm .cal-tool-summary {
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:15px 14px;
+    padding:0;margin:16px 0 0;background:none;
+  }
+  #calForm .cal-tool-summary>div {border:0;padding:0}
+  #calForm .cal-tool-summary dt {font-size:.81rem;color:var(--muted)}
+  #calForm .cal-tool-summary dd {font-size:.92rem;font-weight:560;line-height:1.45;margin:2px 0 0}
+  #calForm .cal-entry-fields {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;padding-top:12px}
+  #calForm .entry-reference {border-top:1px solid var(--line);padding-top:16px;grid-column:1/-1;display:flex;flex-wrap:wrap;gap:12px}
+  #calForm .entry-reference label {flex:2 1 350px}
+  #calForm .entry-reference .cal-notes {flex:1 1 195px}
+  #calForm .entry-reference textarea {display:block;resize:vertical;margin-top:4px}
+  #calForm #calAccessStandardField {flex:1 1 225px}
+  #calForm #calOperator,#calForm #calAccessStandard {display:block;margin-top:4px}
+  #calForm small {display:block;font-size:.8rem;color:var(--muted);line-height:1.45;font-weight:440;margin-top:5px}
+  #calForm small:empty {display:none}
+  #calForm .entry-tools {flex-wrap:wrap;gap:8px}
+  #calForm #calJump {width:auto;max-width:220px;font-size:.87rem}
+  #calForm #calNextBlank {color:var(--brand);background:var(--light);border-color:transparent}
+  #calForm #reset {color:#a13d50;border-color:var(--line);background:white}
+  #calForm :is(#calStandardsHint,.entry-keys,.cal-autofill-settings p,#budgets p,.entry-budget p) {
+    margin:7px 0;color:var(--muted);font-size:.87rem;line-height:1.55;
+  }
+  #calForm .cal-autofill-settings {margin:8px 0 0;padding:0;border:0;font-size:.88rem}
+  #calForm .cal-autofill-settings[open] {padding:13px 16px;background:#f7f9fd;border-radius:12px}
+  #calForm summary {font-weight:580}
+  #calForm .cal-autofill-settings input {accent-color:var(--brand)}
+  #calForm .entry-keys {margin:16px 0 0;font-size:.81rem}
+  #calForm kbd {border:1px solid var(--line);background:#f8faff;border-radius:5px;padding:2px 6px;font:inherit}
+  #calForm #sheets {container-type:inline-size}
+  #calForm #sheets .sheet {padding:18px 0 0;margin:16px 0 0;background:none;border:0;border-top:1px solid var(--line);border-radius:0}
+  #calForm #sheets .section-head {align-items:center;gap:8px;margin-bottom:10px}
+  #calForm #sheets h3 {font-size:1rem;font-weight:630;margin:0;overflow-wrap:anywhere}
+  #calForm #sheets .unit {font-size:.83rem;color:var(--muted)!important;flex:none}
+  #calForm #sheets .unit input {width:88px;min-height:35px;height:35px;font-size:.89rem}
+  #calForm #sheets table {min-width:0;width:100%;table-layout:fixed}
+  #calForm #sheets th {
+    font-size:.8rem;font-weight:580;white-space:normal;overflow-wrap:anywhere;line-height:1.35;
+    color:#4d5e79!important;background:#f6f8fc!important;border-color:var(--line)!important;padding:8px 3px;
+  }
+  #calForm #sheets th[scope=colgroup][colspan="7"],
+  #calForm #sheets th[scope=colgroup][colspan="6"] {color:#086e67!important;background:#e9f8f6!important}
+  #calForm #sheets th:first-child[rowspan] {width:55px}
+  #calForm #sheets th:last-child[rowspan] {width:44px}
+  #calForm #sheets[data-layout="infusion"] th:nth-child(2)[rowspan] {width:11%}
+  #calForm #sheets td {padding:6px 3px;white-space:normal;overflow-wrap:anywhere}
+  #calForm #sheets td input {min-width:0;max-width:none;padding:4px 2px;font-size:.95rem;height:41px;min-height:41px;appearance:textfield}
+  #calForm #sheets td input::-webkit-inner-spin-button,#calForm #sheets td input::-webkit-outer-spin-button {appearance:none;margin:0}
+  #calForm #sheets td:first-child input {background:transparent!important;border-color:transparent!important;font-weight:650}
+  #calForm #sheets td.calc {font-size:.86rem;background:#f1faf9;color:#16655f;font-weight:550}
+  #calForm #sheets td[data-output="error"] {font-weight:700}
+  #calForm #sheets tr:focus-within td:not(.calc) {background:#f3f6ff}
+  #calForm #sheets .remove {width:34px;min-height:34px;background:transparent;color:#9e4552;border:0;font-size:1.2rem}
+  #calForm #sheets .remove:hover {background:#ffeeef}
+  #calForm #sheets .add {background:none;border:1px dashed #bfcbf9;color:var(--brand);margin-top:10px;min-height:38px;padding:6px 13px}
+  #calForm #sheets .add:hover {background:var(--light)}
+  #calForm .entry-budget>summary {font-size:.97rem;color:var(--ink)}
+  #calForm .entry-budget>summary span {font-weight:430;font-size:.84rem;color:var(--muted);margin-left:8px}
+  #calForm #budgets {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:12px}
+  #calForm #budgets p {grid-column:1/-1;margin:12px 0 0}
+  #calForm #budgets .sheet {margin:0}
+  #calForm #budgets .fields {grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  #calForm #budgets h3 {font-size:.93rem}
+  #calForm .entry-save {
+    position:sticky;bottom:0;z-index:4;justify-content:flex-end;flex-wrap:wrap;
+    background:white;border:1px solid var(--line);border-radius:14px;padding:12px 18px;
+    box-shadow:0 -4px 20px #192c5209;
+  }
+  #calForm #calDraftStatus {flex:1 1 220px;margin:0 auto 0 0;color:var(--muted);font-size:.84rem;line-height:1.45}
+  #calForm #calSave {min-height:44px;padding:9px 23px}
+  #calForm #calSaveDraft {min-height:44px;color:var(--brand)}
+  body:has(#calForm:not([hidden])) #status:not(:empty) {
+    position:fixed;bottom:98px;right:var(--gap);z-index:10;max-width:min(500px,88vw);margin:0;
+    color:white;background:#213555;border:none;box-shadow:0 5px 16px #1420431a;pointer-events:none;font-size:.9rem;
+  }
+}
+/* Retain the original table cells and keyboard order at every breakpoint. */
+@container (max-width: 1050px) {
+  #calForm #sheets :is(table,tbody) {display:block}
+  #calForm #sheets thead {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  #calForm #sheets tr[data-row] {
+    position:relative;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;
+    padding:12px 48px 12px 12px;border-bottom:1px solid var(--line);
+  }
+  #calForm #sheets tr[data-row]:last-child {border-bottom:0}
+  #calForm #sheets tr[data-row]:focus-within {background:#f3f6ff}
+  #calForm #sheets td {display:block;border:0;padding:0}
+  #calForm #sheets td::before {content:attr(data-label);display:block;font-size:.76rem;font-weight:490;color:var(--muted);margin-bottom:4px}
+  #calForm #sheets td.calc {padding:6px 2px;border-radius:7px}
+  #calForm #sheets td.calc:before {color:#36746e;margin-bottom:0}
+  #calForm #sheets td.calc[data-output=standard] {grid-column:1}
+  #calForm #sheets .remove {position:absolute;right:6px;top:31px}
+  #calForm #sheets[data-layout=infusion] td[data-label]:not(.calc) {grid-column:span 2}
+}
+@container (max-width: 810px) {
+  #calForm #sheets tr[data-row] {grid-template-columns:repeat(6,minmax(0,1fr));gap:9px 6px;padding:12px}
+  #calForm #sheets td[data-label]:not(.calc),
+  #calForm #sheets[data-layout=infusion] td[data-label]:not(.calc) {grid-column:span 3}
+  #calForm #sheets td.calc {grid-column:span 2}
+  #calForm #sheets td.calc[data-output=standard] {grid-column:1 / span 2}
+  #calForm #sheets .remove {top:6px;right:6px;border:1px solid #f1dfe2}
+  #calForm #sheets tr:has(.remove) td:nth-child(2) {padding-right:38px}
+  #calForm #sheets[data-layout=pressure] td[data-label]:nth-child(n+3):not(.calc) {grid-column:span 2}
+  #calForm #sheets td[data-label]:not(.calc):before {font-size:.83rem}
+  #calForm #sheets td input {font-size:1rem;min-height:44px}
+}
+@media screen and (max-width:1250px) {
+  #calForm .cal-tool-summary {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+}
+@media screen and (max-width:940px) {
+  #calForm .entry-profile {grid-template-columns:1fr}
+  #calForm .entry-device {border-right:none;border-bottom:1px solid var(--line);padding:0 0 16px}
+  #calForm .cal-tool-summary {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media screen and (max-width:640px) {
+  #calForm .card {padding:16px 14px;margin-bottom:12px}
+  #calForm .entry-title {margin-bottom:12px}
+  #calForm .entry-reference :is(label,#calAccessStandardField,.cal-notes) {flex-basis:100%}
+  #calForm #calStartEntry {margin-left:0}
+  #calForm .entry-path {justify-content:space-between}
+  #calForm .entry-cert {width:100%;justify-content:space-between}
+  #calForm #calCertificate {width:65%}
+  #calForm .cal-tool-summary {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #calForm .entry-record .cal-entry-fields {grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 8px}
+  #calForm :is(input:not([type=checkbox]),select,textarea) {font-size:1rem;min-height:44px;padding-inline:7px}
+  #calForm .entry-tools {width:100%}
+  #calForm #calJump {flex-basis:100%;max-width:100%}
+  #calForm .entry-tools button {flex:1;padding-inline:6px}
+  #calForm .entry-keys {display:none}
+  #calForm #budgets .fields {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #calForm .entry-save {padding:10px;gap:7px}
+  #calForm .entry-save button,#calForm #calSave {flex:1;padding-inline:7px;font-size:.88rem}
+  #calForm #calDraftStatus {flex-basis:100%;font-size:.8rem}
+  body:has(#calForm:not([hidden])) #status:not(:empty) {bottom:145px}
+}
+@media screen and (max-width:370px) {
+  #calForm .entry-record .cal-entry-fields {grid-template-columns:minmax(0,1fr)}
+}
+@media screen and (max-height:540px) {
+  #calForm .entry-save {position:static}
+  html:has(#calForm:not([hidden])) {scroll-padding-bottom:0}
+  body:has(#calForm:not([hidden])) #status:not(:empty) {bottom:8px}
+}
+@media (pointer:coarse) {#calForm :is(input:not([type=checkbox]),button,select){min-height:44px!important}}
 .cal-standard-picker {
   display: flex;
   flex-wrap: wrap;

@@ -55,6 +55,16 @@ function render() {
       { label: "เครื่อง รอบ 2", index: 5 }, { label: "เครื่อง รอบ 3", index: 7 }]
     : columns.map((label, index) => ({ label, index }));
   const outputColumns = device.value.startsWith("x-ray") ? [...outputs, "cv"] : infusion ? [...outputs, "errorPercent"] : outputs;
+  const resultLabels = ["Setting", "Mean", "Error", "SD", "uc", "Ureport"];
+  if (outputColumns.includes("errorPercent")) resultLabels.push("Error (%)");
+  if (outputColumns.includes("cv")) resultLabels.push("CV (%)");
+  document.querySelector("#calEntryNotice").textContent = "";
+  const jump = document.querySelector("#calJump");
+  jump.hidden = state.length < 2;
+  jump.replaceChildren(new Option("ไปยังพารามิเตอร์", ""),
+    ...devices[device.value].map((field, i) => new Option(field.title, String(i))));
+  sheets.dataset.layout = infusion ? "infusion" : digital || nibp ? "pressure" : "standard";
+  document.querySelector("#calManualRule").hidden = infusion || nibp;
   const tableHeader = '<tr>' + (infusion
     ? '<th scope="col" rowspan="2">จุดทดสอบ</th><th scope="col" rowspan="2">UUC setting</th><th scope="colgroup" colspan="2">Standard Reading</th>'
     : '<th scope="col" rowspan="2">จุดทดสอบ</th><th scope="col" rowspan="2">ค่า STD</th>' +
@@ -63,18 +73,18 @@ function render() {
     '<th scope="colgroup" colspan="' + outputColumns.length + '">ผลคำนวณ</th>';
   const resultHeader = '<tr>' +
     (infusion ? ["ครั้งที่ 1", "ครั้งที่ 2"] : digital || nibp ? [] : ["มาตรฐาน", "เครื่อง", "มาตรฐาน", "เครื่อง", "มาตรฐาน", "เครื่อง"])
-      .concat(["Setting", "Mean", "Error", "SD", "uc", "Ureport"], outputColumns.includes("errorPercent") ? ["Error (%)"] : [], outputColumns.includes("cv") ? ["CV (%)"] : [])
+      .concat(resultLabels)
       .map(label => '<th scope="col">' + label + '</th>').join("") + '</tr>';
   sheets.innerHTML = devices[device.value].map((config, i) => {
     const { rows, unit } = state[i];
     const fixed = Boolean(fixedSetpoints[device.value]?.[i]);
     const body = rows.map((row, index) => {
       const cells = entryColumns.map(({ label, index: col }) =>
-        '<td><input type="number" inputmode="decimal" step="any" placeholder="—" aria-label="' +
+        '<td data-label="' + label + '"><input type="number" inputmode="decimal" step="any" placeholder="—" aria-label="' +
         label + ' จุดที่ ' + (index + 1) + '" data-col="' + col + '" value="' +
         escapeValue(row[col]) + '"' + (col === 0 || (fixed && col === 1) ? ' readonly tabindex="-1"' : "") + '></td>').join("");
       return '<tr data-row="' + index + '">' + cells +
-        outputColumns.map(key => '<td class="calc" data-output="' + key + '">—</td>').join("") +
+        outputColumns.map((key, j) => '<td class="calc" data-label="' + resultLabels[j] + '" data-output="' + key + '">—</td>').join("") +
         (fixed ? "" : '<td><button type="button" class="remove" data-remove="' + index +
         '" aria-label="ลบจุดที่ ' + (index + 1) + '">×</button></td>') + '</tr>';
     }).join("");
@@ -143,6 +153,35 @@ function updateSheet(index) {
   });
 }
 
+// Navigation only. Keep using the same cells and their existing input handlers.
+const entrySelector = "[data-col]:not([readonly]):not([disabled])";
+let lastEntry;
+sheets.addEventListener("focusin", event => {
+  if (event.target.matches(entrySelector)) lastEntry = event.target;
+});
+function focusEntry(field) {
+  if (!field) return;
+  field.focus({ preventScroll: true });
+  field.scrollIntoView({ block: "center", inline: "nearest" });
+}
+document.querySelector("#calStartEntry").addEventListener("click", () => {
+  focusEntry(sheets.querySelector(entrySelector));
+});
+document.querySelector("#calJump").addEventListener("change", event => {
+  const index = event.target.value;
+  if (index === "") return;
+  const entries = [...sheets.children[Number(index)].querySelectorAll(entrySelector)];
+  focusEntry(entries.find(input => input.value === "") || entries[0]);
+  event.target.value = "";
+});
+document.querySelector("#calNextBlank").addEventListener("click", () => {
+  const entries = [...sheets.querySelectorAll(entrySelector)];
+  const start = entries.indexOf(lastEntry) + 1;
+  const next = entries.slice(start).concat(entries.slice(0, start)).find(input => input.value === "");
+  if (next) focusEntry(next);
+  document.querySelector("#calEntryNotice").textContent = next ? "" : "ไม่พบช่องว่างในตารางวัด";
+});
+
 device.addEventListener("change", () => {
   if (!rowsByDevice.has(device.value)) rowsByDevice.set(device.value, stateFor());
   render();
@@ -150,6 +189,7 @@ device.addEventListener("change", () => {
 });
 
 sheets.addEventListener("input", event => {
+  document.querySelector("#calEntryNotice").textContent = "";
   const input = event.target;
   const index = Number(input.closest("[data-sheet]").dataset.sheet);
   const state = rowsByDevice.get(device.value)[index];
@@ -169,7 +209,7 @@ sheets.addEventListener("input", event => {
 });
 
 sheets.addEventListener("keydown", event => {
-  const editable = "[data-col]:not([readonly]):not([disabled])";
+  const editable = entrySelector;
   const input = event.target;
   if (!input.matches(editable) || event.isComposing || event.altKey ||
     event.ctrlKey || event.metaKey || event.shiftKey) return;
