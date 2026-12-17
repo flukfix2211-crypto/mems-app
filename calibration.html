@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Mems Calibration · MEMs</title>
+<title>MEMs Cal · ระบบสอบเทียบเครื่องมือแพทย์</title>
 <link rel="icon" href="icon.png">
 <link rel="stylesheet" href="mems-ui.css">
 <link rel="stylesheet" href="mems-auth-theme.css?v=20261117-office-1">
@@ -12,18 +12,23 @@
 <link rel="stylesheet" href="site-footer.css?v=20261117-bars-1">
 <link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
 <link rel="stylesheet" href="calibration-discover.css?v=1">
-<link rel="stylesheet" href="calibration-history.css?v=20261117-1">
+<link rel="stylesheet" href="calibration-history.css?v=20261217-studio">
   <script defer src="mems-seasonal.js?v=6"></script>
   <script defer src="mems-seasonal-preferences.js?v=2"></script>
 </head>
 <body class="mems-pm mems-calibration">
-<header class="pm-header"><div class="pm-header-inner"><a class="pm-brand" href="index.html"><img src="logo.png" alt=""><span><strong>MEMs</strong><small>ศูนย์เครื่องมือแพทย์</small></span></a><div class="pm-header-actions"><div id="memsUserBadge"></div><nav><a href="index.html">← หน้าหลัก</a></nav></div></div></header>
+<header class="studio-head">
+  <button id="calMenu" type="button" aria-label="เปิดหรือย่อเมนู" aria-controls="calNav" data-icon="panel"></button>
+  <a class="studio-home" href="index.html">MEMs <b>Cal</b></a>
+  <span id="calLocation">งานสอบเทียบ</span>
+  <div id="memsUserBadge"></div>
+</header>
 <main class="pm-shell">
   <div class="notice" id="status" role="status">กำลังตรวจสิทธิ์ใช้งาน…</div>
   <div id="calWorkspace" hidden>
-  <section class="card" aria-label="พื้นที่จัดเก็บข้อมูลสอบเทียบ">
+  <section id="calStorage" class="card" aria-label="พื้นที่จัดเก็บข้อมูลสอบเทียบ">
     <div class="fields">
-      <label>ประเภทการเก็บข้อมูล<select id="calStorageKind"><option value="general">สอบเทียบทั่วไป</option><option value="fiscal">สอบเทียบประจำปีงบประมาณ</option></select></label>
+      <label>ประเภทงานสอบเทียบ<select id="calStorageKind"><option value="general">สอบเทียบทั่วไป</option><option value="fiscal">สอบเทียบประจำปีงบประมาณ</option></select></label>
       <label id="calFolderLabel" hidden>โฟลเดอร์ปีงบประมาณ<select id="calFolder"></select></label>
     </div>
     <div id="calFolderCreate" hidden>
@@ -32,23 +37,43 @@
     </div>
     <p id="calStorageHint">บันทึกทะเบียนและผลสอบเทียบแยกตามพื้นที่จัดเก็บที่เลือก</p>
   </section>
-  <nav class="pm-tabs" aria-label="Mems Calibration">
-    <button id="calNewTab" type="button" aria-pressed="true">01 ลงทะเบียนเครื่องมือ</button>
-    <button id="calQueueTab" type="button" aria-pressed="false">02 ผู้ปฏิบัติการ</button>
-    <button id="calHistoryTab" type="button" aria-pressed="false">03 ประวัติการสอบเทียบ</button>
-    <button id="calTrashTab" type="button" aria-haspopup="dialog">ถังขยะ</button>
+  <button id="calShade" type="button" aria-label="ปิดเมนู"></button>
+  <nav id="calNav" aria-label="MEMs Cal">
+    <a href="index.html" aria-label="กลับหน้าหลัก MEMs"><div class="brand"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#3459ed"/><path d="M6 21h7l4-11 6 20 4-13 2 4h5" stroke="white" stroke-width="3" stroke-linejoin="round" fill="none" stroke-linecap="round"/></svg><span>MEMs <b>Cal</b></span></div></a>
+    <span class="studio-label">เมนูหลัก</span>
+    <button id="calNewTab" data-icon="box" type="button" aria-pressed="true">ลงทะเบียนเครื่องมือ</button>
+    <button id="calQueueTab" data-icon="activity" type="button" aria-pressed="false">คิวสอบเทียบ</button>
+    <button id="calHistoryTab" data-icon="history" type="button" aria-pressed="false">ประวัติการสอบเทียบ</button>
+    <hr>
+    <button id="calTrashTab" data-icon="trash" type="button" aria-haspopup="dialog">ถังขยะ</button>
+    <div class="sky"><svg viewBox="0 0 220 104" fill="#f1f5ff" stroke="#c3d3fb" stroke-linejoin="round" stroke-width="1.2"><path d="M2 98h217M14 98V64h23v34m133 0V49h21v49m-42 0V36h21v62M37 98V42h27v56M64 98V17h58v81m0 0V28h27v70"/><path d="M87 24h10v7h7v9h-7v7H87v-7h-7v-9h7z" fill="#b7cafa"/><path d="M72 56h42M72 63h42M72 70h42M130 39h11m-11 8h11m-11 8h11m-11 8h11m-11 8h11M44 51h13m-13 8h13m-13 8h13M155 46h9m-9 8h9m-9 8h9" stroke-width="3"/><path d="M82 98V81h22v17m-11 0V81M27 98V83m-5 2q-8-14 5-21 12 9 5 21zM184 98V86m-6-1q-6-12 6-21 13 11 6 21zM205 98V85m-5 1q-7-13 5-19 12 10 5 19z" fill="#e4edff"/></svg></div>
+    <button id="calOptions" data-icon="settings" type="button">ตั้งค่า</button>
+    <button id="calHelp" data-icon="help" type="button">คู่มือการใช้งาน</button>
+    <a class="home-link" href="index.html">กลับหน้าหลัก MEMs</a>
   </nav>
+  <dialog class="cal-signer-dialog studio-dialog" id="calConfig">
+    <form method="dialog"><div class="section-head"><h2>ตั้งค่างานสอบเทียบ</h2><button>ปิด</button></div></form>
+    <button type="button" id="calSignerSettings">ตั้งค่าผู้ทดสอบ / ผู้อนุมัติ</button>
+    <button type="button" id="calPdfSettings">ตั้งค่าโครงร่าง PDF</button>
+    <button type="button" id="calStandardSettings" hidden>ตั้งค่า Standard Used</button>
+  </dialog>
+  <dialog class="cal-signer-dialog studio-dialog" id="calGuide">
+    <form method="dialog"><div class="section-head"><h2>คู่มือการใช้งาน</h2><button>ปิด</button></div></form>
+    <p><b>ลงทะเบียนเครื่องมือ</b> เลือกงานทั่วไปหรือโฟลเดอร์ปีงบประมาณก่อนเลือกชนิดเครื่องมือ งานประจำปีใช้ ID และเลขครุภัณฑ์ได้ครั้งเดียวต่อปีงบประมาณ</p>
+    <p><b>คิวสอบเทียบ</b> ตรวจประเภทงานที่เลือก ค้นหาเครื่องมือ เปิดรายละเอียด แล้วกดเริ่มสอบเทียบเพื่อบันทึกผล</p>
+    <p><b>ประวัติ</b> กรองตามประเภท ปีงบประมาณ หรือช่วงวันที่ คลิกเลขใบรับรองเพื่อดูและแก้ไข หรือส่งออก PDF ตามตัวกรองได้สูงสุด 200 รายการต่อครั้ง</p>
+    <p><b>ตั้งค่า</b> จัดการผู้ลงนามและโครงร่าง PDF ผู้ดูแลระบบสามารถจัดการเครื่องมาตรฐานได้ที่นี่</p>
+  </dialog>
 
   <section id="calPicker" class="cal-picker" aria-labelledby="calPickerTitle">
     <div class="cal-picker-heading">
       <div class="cal-picker-intro">
         <span class="pill">งานสอบเทียบ</span>
-        <h1 id="calPickerTitle" tabindex="-1">Mems Calibration</h1>
+        <h1 id="calPickerTitle" tabindex="-1">ลงทะเบียนเครื่องมือ</h1>
         <p>เลือกประเภทเครื่องมือเพื่อเริ่มลงทะเบียน หรือไปต่อที่คิวสอบเทียบและประวัติ</p>
       </div>
       <div class="cal-picker-actions" aria-label="ทางลัด">
         <button id="calRegisteredOpen" type="button">รายการที่ลงทะเบียนแล้ว</button>
-        <button id="calStandardSettings" type="button" hidden>ตั้งค่า Standard Used</button>
         <button id="calPickerQueueButton" type="button">เปิดคิวสอบเทียบ</button>
         <button id="calPickerHistoryButton" type="button">ค้นประวัติ / PDF</button>
       </div>
@@ -123,7 +148,7 @@
     <div class="cal-buttons"><button id="calRegisteredPrev" type="button" disabled>← ก่อนหน้า</button><button id="calRegisteredNext" type="button" disabled>ถัดไป →</button></div>
   </section>
   <section id="calQueue" class="card" hidden>
-    <span class="pill">02 / ผู้ปฏิบัติการ</span>
+    <button id="calQueueRegister" type="button" data-icon="plus">ลงทะเบียนเครื่องมือ</button>
     <h1 id="calQueueTitle" tabindex="-1">คิวสอบเทียบเครื่องมือ</h1>
     <p>ค้นหาเครื่องจากทะเบียน เปิดดูข้อมูล แล้วเริ่มบันทึกผลสอบเทียบ</p>
     <form id="calQueueFilters" class="fields">
@@ -209,27 +234,38 @@
   </div>
   <p id="calDraftStatus" role="status" hidden></p>
   </form>
-  <section class="card" id="calHistory" aria-labelledby="calHistoryTitle" hidden>
-    <h1 id="calHistoryTitle">ประวัติการสอบเทียบ</h1>
-    <label>ประเภทการสอบเทียบ<select id="calHistoryScope"></select></label>
-    <div class="cal-history-workspace">
-      <aside class="cal-history-sidebar" aria-labelledby="calHistoryTypesTitle">
-        <h2 id="calHistoryTypesTitle">ประเภทเครื่องมือ</h2>
-        <div id="calHistoryTypes" class="cal-history-types" role="group" aria-labelledby="calHistoryTypesTitle"></div>
-      </aside>
-      <div class="cal-history-board">
-        <form id="calFilters" class="fields">
-          <label class="cal-history-search">ค้นหา ID, เลขครุภัณฑ์ หรือเลขใบรับรอง<input id="calHistorySearch" type="search" maxlength="100"></label>
-          <label>หน่วยงาน<select id="calFilterDepartment"></select></label>
-          <select id="calFilterType" hidden aria-hidden="true"></select>
-          <div class="cal-buttons"><button class="primary" type="submit">ค้นหา</button></div>
-        </form>
-        <div class="cal-buttons"><button id="calPrintFiltered" type="button" disabled>PDF / พิมพ์รายการที่กรอง</button><button id="calSignerSettings" type="button">ตั้งค่าผู้ทดสอบ / ผู้อนุมัติ</button><button id="calPdfSettings" type="button">ตั้งค่าโครงร่าง PDF</button></div>
-        <p id="calCount" aria-live="polite"></p>
-        <div class="scroll cal-history-scroll" id="calHistoryScroll" tabindex="0" role="region" aria-label="รายการประวัติการสอบเทียบ">
-          <table class="cal-history"><thead><tr><th>วันที่</th><th>เลขที่ใบรับรอง</th><th>หน่วยงาน</th><th>ประเภทเครื่องมือ</th><th>เครื่องมือ</th><th>รายละเอียด / รายงาน</th></tr></thead><tbody id="calList"></tbody></table>
+  <section id="calHistory" aria-labelledby="calHistoryTitle" hidden>
+    <div class="studio-heading">
+      <h1 id="calHistoryTitle" tabindex="-1">ประวัติการสอบเทียบ</h1>
+      <div>
+        <button id="calPrintFiltered" data-icon="download" type="button" disabled>ส่งออก PDF</button>
+        <button id="calBegin" data-icon="plus" class="primary" type="button">สอบเทียบใหม่</button>
+      </div>
+    </div>
+    <div class="studio-metrics" id="calSummary" aria-label="ภาพรวมทุกปีงบประมาณ"></div>
+    <div class="studio-panel">
+      <div id="calScopes" aria-label="ประเภทการสอบเทียบ"></div>
+      <form id="calFilters">
+        <label class="studio-search" data-icon="search"><input id="calHistorySearch" type="search" maxlength="100" aria-label="ค้นหาประวัติ" placeholder="ค้นหา ID, เลขครุภัณฑ์ หรือ Cert No."></label>
+        <select id="calHistoryScope" aria-label="ปีงบประมาณ" hidden></select>
+        <select id="calFilterType" aria-label="ประเภทเครื่องมือ"></select>
+        <select id="calFilterDepartment" aria-label="หน่วยงาน"></select>
+        <button id="calDates" aria-label="ตัวกรองช่วงวันที่" data-icon="filter" type="button" aria-expanded="false" aria-controls="calRange">ตัวกรอง</button>
+        <div id="calRange" hidden>
+          <label>ตั้งแต่วันที่<input id="calFrom" type="date"></label>
+          <label>ถึงวันที่<input id="calUntil" type="date"></label>
+          <button type="button" id="calResetFilters">ล้างตัวกรอง</button>
         </div>
-        <div class="cal-buttons"><button id="calPrev" type="button" disabled>← ก่อนหน้า</button><button id="calNext" type="button" disabled>ถัดไป →</button></div>
+        <button class="studio-submit" type="submit">ค้นหา</button>
+      </form>
+      <div class="scroll" id="calHistoryScroll" tabindex="0" role="region" aria-label="รายการประวัติการสอบเทียบ">
+        <table class="cal-history">
+          <thead><tr><th>เครื่องมือ</th><th>ID / เลขครุภัณฑ์</th><th>หน่วยงาน</th><th>ประเภท</th><th>Cert No.</th><th aria-sort="descending"><button type="button" id="calSort" data-icon="sort">วันที่สอบเทียบ</button></th><th>จัดการ</th></tr></thead>
+          <tbody id="calList"></tbody>
+        </table>
+      </div>
+      <div class="studio-pages"><span id="calCount" aria-live="polite"></span>
+        <button id="calPrev" type="button" disabled>ก่อนหน้า</button><button id="calNext" type="button" disabled>ถัดไป</button>
       </div>
     </div>
   </section>
@@ -355,8 +391,9 @@
 <script src="calibration-calculation.js"></script>
 <script src="calibration-autofill.js?v=1"></script>
 <script src="calibration-form.js?v=account-autofill-1"></script>
-<script src="calibration.js?v=20261217-history-1"></script>
+<script src="calibration-studio.js?v=20261217-1"></script>
+<script src="calibration.js?v=20261217-studio"></script>
 <script src="site-footer.js?v=1.1"></script>
 <script src="mems-controls.js?v=20261117-office-1"></script>
 </body>
-</html>\n
+</html>

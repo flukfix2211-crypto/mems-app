@@ -1,0 +1,92 @@
+// Exercise the real PostgREST client, intercepting every request before it leaves Chrome.
+const { chromium } = require("playwright");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const root = path.resolve(__dirname, "..");
+const rows = ["Infusion Pump", "Defibrillator", "Digital Blood Pressure", "Syringe Pump"].map((equipment_type, i) => ({
+  id: String(i), calibrated_on: "2026-12-1" + (7-i), folder_id: [null, "a", null, "b"][i],
+  certificate_no: ["26PH0003","CAL26-PH0001","26PH0002","CAL26-PH0002"][i],
+  department: ["ศูนย์เครื่องมือแพทย์","ICU","ER","OR"][i], equipment_type,
+  asset_snapshot: {name:equipment_type, tool_code:"12345" + i, inventory_no:"6515-025-1123/65", manufacturer:"Test", model:"Model 1", serial_number:"A123"}
+}));
+(async () => {
+  const browser = await chromium.launch({headless:true, executablePath:process.env.CHROMIUM_PATH || "/usr/bin/chromium"});
+  try {
+    const page = await browser.newPage({viewport:{width:1440,height:900}});
+    page.setDefaultTimeout(4500);
+    const errors = [], queries = [];
+    page.on("pageerror", e => errors.push(e.message));
+    await page.route("**/*", async route => {
+      const req = route.request(), url = new URL(req.url()), q = url.searchParams;
+      if (url.pathname.startsWith("/rest/v1/")) {
+        const table = url.pathname.split("/").pop();
+        let data = [];
+        if (table === "mems_calibration_filter_options") data = {departments:["ICU","ER"],equipment_types:["Infusion Pump","Defibrillator"]};
+        if (table === "mems_calibration_folders") data = [{id:"a",fiscal_year:2570},{id:"b",fiscal_year:2569}];
+        if (table === "mems_calibrations") {
+          queries.push(q);
+          const scope = q.get("folder_id");
+          data = rows.filter(r => !scope || (scope==="is.null" ? !r.folder_id : scope==="not.is.null" ? r.folder_id : scope==="eq."+r.folder_id));
+        }
+        return route.fulfill({json:data,headers:{"access-control-allow-origin":"*","access-control-expose-headers":"Content-Range","content-range":"*/"+data.length}});
+      }
+      if (url.origin!=="https://mems.test") return route.abort();
+      const name = url.pathname.slice(1);
+      if (name==="auth.js") return route.fulfill({contentType:"text/javascript",body:
+        'const memsGuard=async()=>({id:"test"}),memsIsAdmin=()=>false,memsIsSuperAdmin=()=>false,memsStaffName=()=>"Test";'});
+      const file = path.resolve(root,name);
+      if (!file.startsWith(root+path.sep)||!fs.existsSync(file)) return route.abort();
+      return route.fulfill({path:file});
+    });
+    await page.goto("https://mems.test/calibration.html");
+    await page.locator("#calList tr").nth(3).waitFor();
+    await page.locator("#calSummary strong").filter({hasText:"4"}).waitFor();
+    for (const width of [1440,1100,910,390]) {
+      await page.setViewportSize({width,height:900});
+      if (process.env.CAL_SCREEN_DIR) await page.screenshot({path:path.join(process.env.CAL_SCREEN_DIR,"cal-"+width+".png")});
+      assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth), "page overflow at "+width);
+      assert(await page.locator("#calHistoryScroll").evaluate(el=>el.scrollWidth<=el.clientWidth+1),"history overflow at "+width);
+    }
+    await page.click('#calScopes [data-scope="annual"]');
+    await page.locator("#calList tr").nth(1).waitFor();
+    assert.equal(await page.locator("#calList tr").count(),2);
+    await page.selectOption("#calHistoryScope","a");
+    await page.locator("#calList tr").waitFor();
+    assert.equal(await page.inputValue("#calStorageKind"),"general");
+    await page.click("#calDates");
+    await page.fill("#calFrom","2026-12-01");
+    await page.fill("#calUntil","2026-12-17");
+    await page.selectOption("#calFilterDepartment","ICU");
+    await page.fill("#calHistorySearch","123451");
+    const search = page.waitForRequest(req=>req.url().includes("search_text"));
+    await search;
+    await page.click("#calPrintFiltered");
+    await page.locator("#memsPrintablePdf[open]").waitFor();
+    await page.locator("#memsPrintablePdf").getByRole("button",{name:"ปิด",exact:true}).click();
+    await page.locator("#memsPrintablePdf[open]").waitFor({state:"hidden"});
+    const pdf = queries.find(q=>q.get("limit")==="201");
+    assert.equal(pdf.get("folder_id"),"eq.a");
+    assert.equal(pdf.get("department"),"eq.ICU");
+    assert.deepEqual(pdf.getAll("calibrated_on"),["gte.2026-12-01","lte.2026-12-17"]);
+    assert(pdf.has("search_text"));
+    await page.click("#calBegin");
+    await page.locator("#calQueue").waitFor();
+    assert.equal(await page.inputValue("#calFolder"),"a");
+    assert.equal(await page.inputValue("#calStorageKind"),"fiscal");
+    await page.click("#calQueueRegister");
+    await page.locator("#calPicker").waitFor();
+    await page.click('[data-cal-method="infusion"]');
+    await page.locator("#calRegister").waitFor();
+    await page.click("#calRegisterBack");
+    await page.click("#calPickerHistoryButton");
+    await page.locator("#calHistory").waitFor();
+    assert.equal(await page.inputValue("#calHistoryScope"),"a");
+    await page.click("#calMenu");
+    await page.click("#calOptions");
+    assert(await page.isVisible("#calPdfSettings"));
+    assert(!await page.isVisible("#calStandardSettings"));
+    assert.deepEqual(errors,[]);
+    console.log("PASS: real query filters, summary, responsive table, PDF scope, annual queue, settings permissions.");
+  } finally { await browser.close(); }
+})().catch(e=>{console.error(e);process.exitCode=1;});
