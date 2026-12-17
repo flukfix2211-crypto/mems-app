@@ -83,7 +83,30 @@ const fakeDb = `
 
     await page.goto('https://mems.test/calibration.html');
     await open('pump-a');
+    assert.match(await page.locator('#calStandardsHint').textContent(), /2 ครั้ง/);
+    await page.click('#calStartEntry');
+    assert.equal(await field(1).evaluate(el => el === document.activeElement), true);
+    await page.selectOption('#calJump', '1');
+    assert.equal(await page.evaluate(() => document.activeElement.closest('[data-sheet]').dataset.sheet), '1');
+    await page.selectOption('#calJump', '0');
     await field(1).fill('10');
+    await page.click('#calNextBlank');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.col), '2');
+    await field(2).fill('10.5');
+    await field(2).press('Enter');
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.col), '4');
+    await field(4).fill('10.3');
+    assert.equal(await page.locator('[data-sheet="0"] [data-output="mean"]').textContent(), '10.4');
+    assert.equal(await page.locator('[data-sheet="0"] [data-output="error"]').textContent(), '0.4');
+    for (const width of [1440,1280,910,390,320]) {
+      await page.setViewportSize({width,height:900});
+      await page.evaluate(() => window.scrollTo(0,0));
+      if (process.env.CAL_SCREEN_DIR) await page.screenshot({fullPage:true,path:path.join(process.env.CAL_SCREEN_DIR,'entry-'+width+'.png')});
+      assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'overflow at '+width);
+      assert(await page.locator('#sheets .scroll').evaluateAll(els=>els.every(el=>el.scrollWidth<=el.clientWidth+1)), 'sheet overflow at '+width);
+    }
+    await page.setViewportSize({width:1280,height:900});
+    await field(4).fill('');
     await field(2).fill('0');
     await page.locator('#calNotes').fill('Test note');
     await page.locator('#calSave').click();

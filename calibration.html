@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="mems-ui.css">
 <link rel="stylesheet" href="mems-auth-theme.css?v=20261117-office-1">
 <link rel="stylesheet" href="pm-reports.css">
-<link rel="stylesheet" href="calibration.css?v=standard-equipment-super-admin">
+<link rel="stylesheet" href="calibration.css?v=20261217-entry-1">
 <link rel="stylesheet" href="site-footer.css?v=20261117-bars-1">
 <link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
 <link rel="stylesheet" href="calibration-discover.css?v=1">
@@ -177,38 +177,49 @@
     <div class="cal-buttons"><button class="primary" id="calQueuePreviewStart" type="button">เริ่มสอบเทียบ →</button></div>
   </dialog>
   <form id="calForm" hidden>
-  <button id="calBack" class="cal-back" type="button">← กลับไปคิวสอบเทียบ</button>
-  <section class="hero">
-    <div><span class="pill">แบบบันทึกผลสอบเทียบ</span><h1 id="calFormTitle" tabindex="-1"></h1><p>ตรวจข้อมูลเครื่องและคีย์ค่าที่วัด 3 รอบ</p></div>
-    <div class="actions"><button id="reset" type="button">ล้างค่าที่วัด</button></div>
-  </section>
-  <section class="card" aria-labelledby="identity">
-    <h2 id="identity"><span>01</span> เครื่องมือและข้อมูลการสอบเทียบ</h2>
+  <div class="entry-path">
+    <button id="calBack" class="cal-back" type="button">← กลับไปคิวสอบเทียบ</button>
+    <span class="studio-badge" id="calEntryScope"></span>
+    <button id="calStartEntry" type="button">ไปตารางวัด</button>
+  </div>
+  <div class="entry-title">
+    <h1 id="calFormTitle" tabindex="-1">บันทึกผลสอบเทียบ</h1>
+    <label class="entry-cert">Cert No.<input id="calCertificate" required maxlength="80" autocomplete="off" readonly></label>
+  </div>
+  <section class="card entry-profile" aria-labelledby="identity">
     <select id="device" hidden aria-hidden="true"><option value="general">General Thermometer</option><option value="refrig">Refrig. Thermometer</option><option value="infusion">Infusion Pump</option></select>
-    <div class="cal-entry-overview">
-      <div class="cal-entry-equipment">
-        <label class="cal-certificate-field">Cal No. · เลขที่ใบรับรอง<input id="calCertificate" required maxlength="80" autocomplete="off" readonly><small>ระบบรันเลขตามปี ค.ศ. เช่น ทั่วไป 26PH0001 · ประจำปี CAL26-PH0001</small></label>
-        <h3>Equipment · เครื่องมือ</h3>
-        <dl id="calToolSummary" class="cal-tool-summary"></dl>
-      </div>
-      <div class="cal-entry-work">
-        <div class="cal-work-heading"><div><span>Calibration record</span><strong>ข้อมูลการสอบเทียบ</strong></div><span class="cal-entry-status"><i aria-hidden="true"></i> แบบบันทึกผล</span></div>
+    <div class="entry-device">
+      <div class="entry-instrument"><span id="calToolArt" aria-hidden="true"></span><h2 id="identity"></h2></div>
+      <dl id="calToolSummary" class="cal-tool-summary"></dl>
+    </div>
+    <div class="entry-record">
+      <h2 data-icon="calendar">ข้อมูลการสอบเทียบ</h2>
         <div class="cal-entry-fields">
           <label>วันที่สอบเทียบ<input id="calDate" type="date" required min="2000-01-01" max="2100-12-31"></label>
           <label>ผู้ปฏิบัติการ<select id="calOperator" required><option value="">เลือกผู้ปฏิบัติการ</option></select><datalist id="calOperatorOptions"></datalist><small id="calOperatorHint">กำลังโหลดรายชื่อผู้ปฏิบัติงานจาก PM…</small></label>
           <label>อุณหภูมิแวดล้อม (°C)<input id="calAmbientTemperature" type="number" step="any"></label>
           <label>ความชื้นสัมพัทธ์ (%)<input id="calHumidity" type="number" step="any" min="0" max="100"></label>
-          <label class="cal-notes">หมายเหตุ<textarea id="calNotes" rows="2" maxlength="1000"></textarea></label>
         </div>
-      </div>
+    </div>
+    <div class="entry-reference">
+      <label>เครื่องมาตรฐาน / เลขอ้างอิง<input id="calStandardReference" maxlength="2000" aria-describedby="calStandardHint"><small id="calStandardHint"></small></label>
+      <label id="calAccessStandardField" hidden>เพิ่มเครื่องมาตรฐานที่ใช้<select id="calAccessStandard"></select></label>
+      <label class="cal-notes">หมายเหตุ<textarea placeholder="ระบุเพิ่มเติม (ถ้ามี)" id="calNotes" rows="1" maxlength="1000"></textarea></label>
     </div>
   </section>
-  <section class="card" aria-labelledby="measurements">
-    <div class="section-head">
-      <div><h2 id="measurements"><span>02</span> บันทึกค่าที่วัด</h2><p id="calStandardsHint">กรอกค่า STD แล้วระบบเติมค่ามาตรฐานทั้ง 3 รอบให้ตามค่า STD อัตโนมัติ แก้แต่ละรอบได้</p><p>ใช้ปุ่มลูกศรเพื่อเลื่อนระหว่างช่อง หรือกด Tab หรือ Enter เพื่อไปช่องถัดไป</p></div><span class="pill">วัด 3 รอบ</span>
+  <section class="card entry-measure" aria-labelledby="measurements">
+    <div class="entry-heading">
+      <h2 id="measurements" data-icon="activity">บันทึกค่าที่วัด</h2>
+      <div class="entry-tools">
+        <select id="calJump" hidden aria-label="ไปยังพารามิเตอร์"></select>
+        <button id="calNextBlank" type="button">ไปช่องว่างถัดไป</button>
+        <button id="reset" type="button">ล้างค่าที่วัด</button>
+      </div>
     </div>
+    <p id="calStandardsHint"></p>
+    <p id="calEntryNotice" role="status"></p>
     <details class="cal-autofill-settings">
-      <summary>⚙ ตั้งค่าการกรอกค่าตามช่องแรก</summary>
+      <summary>ตั้งค่าเติมค่าอัตโนมัติ</summary>
       <p>จำการตั้งค่าเฉพาะบัญชีนี้ ใช้กับค่าที่กรอกหลังจากบันทึกการตั้งค่า และยังแก้แต่ละรอบเองได้</p>
       <label><input id="calAutofillStandard" type="checkbox" disabled> ค่า STD / มาตรฐาน: กรอกช่องแรกแล้วเติมรอบที่เหลือ</label>
       <label><input id="calAutofillDevice" type="checkbox" disabled> ค่าเครื่อง: กรอกรอบที่ 1 แล้วเติมรอบที่ 2 และ 3</label>
@@ -216,23 +227,18 @@
       <p id="calAutofillStatus" role="status">กำลังโหลดการตั้งค่าบัญชี…</p>
     </details>
     <div id="sheets"></div>
+    <p class="entry-keys"><kbd>Enter</kbd> หรือ <kbd>Tab</kbd> ไปช่องถัดไป · ใช้ปุ่มลูกศรเลื่อนระหว่างช่อง</p>
   </section>
-  <section class="cal-standard-used" aria-labelledby="calStandardTitle">
-    <div class="cal-standard-used-title"><span class="cal-standard-mark" aria-hidden="true">✓</span><div><h2 id="calStandardTitle">Standard Used</h2><p>เครื่องมาตรฐานและเลขอ้างอิง</p></div></div>
-    <label>เครื่องมาตรฐาน / เลขอ้างอิง<input id="calStandardReference" maxlength="2000" aria-describedby="calStandardHint"><small id="calStandardHint"></small></label>
-    <label id="calAccessStandardField" hidden>เพิ่มเครื่องมาตรฐานที่ใช้<select id="calAccessStandard"></select></label>
-  </section>
-  <section class="card" aria-labelledby="uncertainty">
-    <h2 id="uncertainty"><span>03</span> ค่าความไม่แน่นอน (ไม่บังคับกรอก)</h2>
+  <details class="card entry-budget" id="calBudgetPanel">
+    <summary id="uncertainty">ค่าความไม่แน่นอนและสูตรคำนวณ <span>ไม่บังคับกรอก</span></summary>
     <div id="budgets"></div>
-    <details><summary>ดูสูตรที่ใช้ในตาราง</summary><p id="rule"></p><p>SD ใช้ตัวหาร 2 จากการวัด 3 รอบ · UCA = SD ÷ √3 · U = 2 × √(UCA² + UCB1² + UCB2² + UCB3² + UCB4²)</p></details>
-  </section>
-
-  <div class="cal-buttons">
-    <button class="primary" id="calSave" type="submit">บันทึกผลสอบเทียบ</button>
+    <details><summary>ดูสูตรที่ใช้ในตาราง</summary><p id="rule"></p><p id="calManualRule">สำหรับจุดที่ใช้ UCB จากการวัด 3 รอบ SD ใช้ตัวหาร 2 · UCA = SD ÷ √3 · U = 2 × √(UCA² + UCB1² + UCB2² + UCB3² + UCB4²)</p></details>
+  </details>
+  <div class="entry-save">
+    <p id="calDraftStatus" role="status" hidden></p>
     <button id="calSaveDraft" type="button" aria-describedby="calDraftStatus" hidden>บันทึกแบบร่าง</button>
+    <button class="primary" id="calSave" type="submit">บันทึกผลสอบเทียบ</button>
   </div>
-  <p id="calDraftStatus" role="status" hidden></p>
   </form>
   <section id="calHistory" aria-labelledby="calHistoryTitle" hidden>
     <div class="studio-heading">
@@ -390,9 +396,9 @@
 <script src="calibration-access-standards.js"></script>
 <script src="calibration-calculation.js"></script>
 <script src="calibration-autofill.js?v=1"></script>
-<script src="calibration-form.js?v=account-autofill-1"></script>
-<script src="calibration-studio.js?v=20261217-1"></script>
-<script src="calibration.js?v=20261217-studio"></script>
+<script src="calibration-form.js?v=20261217-entry-1"></script>
+<script src="calibration-studio.js?v=20261217-entry-1"></script>
+<script src="calibration.js?v=20261217-entry-1"></script>
 <script src="site-footer.js?v=1.1"></script>
 <script src="mems-controls.js?v=20261117-office-1"></script>
 </body>

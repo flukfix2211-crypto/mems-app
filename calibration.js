@@ -622,7 +622,7 @@
     }));
     setOptions(get("calOperator"), [...new Set(data.map(person => person.name))].map(name => [name, name]), "เลือกผู้ปฏิบัติการ");
     get("calOperatorHint").textContent = data.length
-      ? "รายชื่อจาก PM · " + data.length + " รายชื่อ · กดเลือกผู้ปฏิบัติการ"
+      ? "รายชื่อจาก PM · " + data.length + " คน"
       : "ยังไม่มีรายชื่อใน PM · กรุณาเพิ่มรายชื่อใน PM ก่อน";
   }
 
@@ -1213,10 +1213,19 @@
       item.append(dt, dd);
       summary.append(item);
     }
-    get("calFormTitle").textContent = record ? "รายละเอียด / แก้ไข · " + tool.name : tool.name;
+    get("calFormTitle").textContent = record ? "รายละเอียด / แก้ไขผลสอบเทียบ" : "บันทึกผลสอบเทียบ";
+    get("identity").textContent = tool.name;
+    get("calToolArt").innerHTML = CalStudio.instrumentArt(typeNames[tool.method]);
+    const annual = Boolean(tool.folder_id);
+    const folder = [...get("calFolder").options].find(option => option.value === tool.folder_id);
+    get("calEntryScope").classList.toggle("annual", annual);
+    get("calEntryScope").textContent = annual
+      ? "สอบเทียบประจำปี" + (folder ? " · " + folder.text.replace("📁 ", "") : "") : "สอบเทียบทั่วไป";
+    get("calBudgetPanel").open = [...get("budgets").querySelectorAll("[data-budget]")].some(input => input.value !== "");
     showView("form");
-    notify((record ? "แก้ไขผลสอบเทียบ" : "กรอกผลสอบเทียบ") + "สำหรับ ID " + tool.tool_code);
-    get("calFormTitle").focus();
+    notify("");
+    get("calFormTitle").focus({ preventScroll: true });
+    window.scrollTo(0, 0);
   }
 
   async function loadFormStandardOptions(tool, fillDefault, managed) {
