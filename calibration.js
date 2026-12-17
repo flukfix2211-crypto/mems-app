@@ -7,6 +7,63 @@
 
   const draftFields = ["calCertificate", "calDate", "calOperator", "calStandardReference", "calAmbientTemperature", "calHumidity", "calNotes"];
   const metadataDrafts = new Map();
+  let draftAccountId = null;
+
+  function infusionDraftKey(tool) {
+    if (tool?.method !== "infusion" || !tool.id || !draftAccountId) return null;
+    return "mems.calibration.infusion-draft.v1:" + JSON.stringify([draftAccountId, tool.id]);
+  }
+
+  function snapshotCalibrationForm() {
+    return {
+      fields: draftFields.map(id => get(id).value),
+      measurements: structuredClone(rowsByDevice.get(device.value))
+    };
+  }
+
+  function readInfusionDraft(tool) {
+    const key = infusionDraftKey(tool);
+    if (!key) return null;
+    try {
+      const saved = JSON.parse(localStorage.getItem(key));
+      if (saved?.fields?.length !== draftFields.length ||
+          !saved.fields.every(value => typeof value === "string") ||
+          saved.measurements?.length !== devices.infusion.length ||
+          !saved.measurements.every(sheet => typeof sheet?.unit === "string" &&
+            Array.isArray(sheet.rows) && sheet.rows.length > 0 &&
+            Array.isArray(sheet.standardAuto) && sheet.standardAuto.length === sheet.rows.length &&
+            sheet.rows.every(row => Array.isArray(row) && row.length === 8 &&
+              row.every(value => typeof value === "string")) &&
+            sheet.standardAuto.every(rounds => Array.isArray(rounds) && rounds.length === 3 &&
+              rounds.every(value => typeof value === "boolean")) &&
+            Array.isArray(sheet.budget) && sheet.budget.length === 4)) return null;
+      return saved;
+    } catch {
+      return null;
+    }
+  }
+
+  function removeInfusionDraft(tool) {
+    const key = infusionDraftKey(tool);
+    if (key) {
+      try { localStorage.removeItem(key); } catch (error) { console.warn("ล้างแบบร่างไม่สำเร็จ", error); }
+    }
+  }
+
+  function saveInfusionDraft() {
+    const key = infusionDraftKey(activeTool);
+    if (!key || editingRecordId) return;
+    const snapshot = snapshotCalibrationForm();
+    const message = get("calDraftStatus");
+    try {
+      localStorage.setItem(key, JSON.stringify(snapshot));
+    } catch {
+      message.textContent = "บันทึกแบบร่างไม่ได้ · เบราว์เซอร์ไม่อนุญาตหรือพื้นที่เต็ม กรุณาอย่าปิดหน้านี้";
+      return;
+    }
+    metadataDrafts.set(activeTool.id, snapshot);
+    message.textContent = "บันทึกแบบร่างแล้ว · เลือกเครื่องเดิมจากคิวสอบเทียบเพื่อกรอกต่อ ยังไม่ใช่ผลสอบเทียบ";
+  }
   const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Bangkok" }).format(new Date());
   let tools = [];
   let departments = [];
@@ -547,6 +604,7 @@
   function openQueuePreview(tool) {
     queuePreviewTool = tool;
     get("calQueuePreviewTitle").textContent = tool.name;
+    get("calQueuePreviewStart").textContent = readInfusionDraft(tool) ? "กรอกแบบร่างต่อ →" : "เริ่มสอบเทียบ →";
     const details = get("calQueuePreviewDetails");
     details.replaceChildren();
     for (const [label, value] of [
@@ -612,6 +670,11 @@
           tool.inventory_no && "ครุภัณฑ์ " + tool.inventory_no,
           [tool.manufacturer, tool.model].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
         text.append(name, details);
+        if (readInfusionDraft(tool)) {
+          const draftLabel = document.createElement("p");
+          draftLabel.textContent = "มีแบบร่าง";
+          text.append(draftLabel);
+        }
         const button = document.createElement("button");
         button.type = "button";
         button.dataset.toolId = tool.id;
@@ -891,6 +954,8 @@
       await changeTrash(kind, id, false);
       if (kind === "tool") {
         metadataDrafts.delete(id);
+        const trashedTool = registeredTools.find(item => item.id === id);
+        removeInfusionDraft(trashedTool);
         if (activeTool?.id === id) activeTool = null;
         registeredTools = registeredTools.filter(item => item.id !== id);
         registeredPage = 0;
@@ -1019,14 +1084,12 @@
 
   async function openForm(tool, record = null) {
     let draft;
+    const storedDraft = record ? null : readInfusionDraft(tool);
     let newToolForm = false;
-    if (tool.id !== activeTool?.id || record) {
+    if (tool.id !== activeTool?.id || record || editingRecordId) {
       newToolForm = true;
-      if (activeTool) {
-        metadataDrafts.set(activeTool.id, {
-          fields: draftFields.map(id => get(id).value),
-          measurements: structuredClone(rowsByDevice.get(device.value))
-        });
+      if (activeTool && !editingRecordId) {
+        metadataDrafts.set(activeTool.id, snapshotCalibrationForm());
       }
       activeTool = tool;
       draft = record ? {
@@ -1042,7 +1105,7 @@
               sheet.budget_missing?.includes(index) ? "" : String(value ?? ""))
           };
         })
-      } : metadataDrafts.get(tool.id);
+      } : metadataDrafts.get(tool.id) ?? storedDraft;
       const fields = draft?.fields ?? ["", today(), operatorName, "", "23", "50", ""];
       const operatorSelect = get("calOperator");
       memsSelectStaffName(operatorSelect, fields[2]);
@@ -1053,6 +1116,11 @@
     }
     editingRecordId = record?.id || null;
     get("calCertificate").readOnly = !record;
+    get("calSaveDraft").hidden = tool.method !== "infusion" || Boolean(record);
+    get("calDraftStatus").hidden = get("calSaveDraft").hidden;
+    get("calDraftStatus").textContent = storedDraft
+      ? "มีแบบร่างที่บันทึกไว้ในเบราว์เซอร์นี้"
+      : "บันทึกแบบร่างไว้กรอกต่อในเบราว์เซอร์นี้ได้ แบบร่างจะไม่เข้าประวัติและไม่ออกใบรับรอง";
     get("calSave").textContent = record ? "บันทึกการแก้ไข" : "บันทึกผลสอบเทียบ";
     get("calBack").textContent = record ? "← กลับไปประวัติ" : "← กลับไปคิวสอบเทียบ";
     const standardInput = get("calStandardReference");
@@ -1220,6 +1288,7 @@
     }
     pending = null;
     metadataDrafts.delete(activeTool.id);
+    if (!wasEditing) removeInfusionDraft(activeTool);
     editingRecordId = null;
     activeTool = null;
     clearCalibrationMeasurements();
@@ -1881,6 +1950,7 @@
   get("calDate").addEventListener("change", guarded(async () => {
     if (!editingRecordId) await ensureCertificateForDate();
   }));
+  get("calSaveDraft").addEventListener("click", guarded(saveInfusionDraft, get("calSaveDraft")));
   get("calForm").addEventListener("submit", guarded(async () => {
     get("calForm").inert = true;
     try {
@@ -1966,6 +2036,7 @@
     canRemoveStandard = memsIsSuperAdmin(profile);
     standardDelete.hidden = !canRemoveStandard;
     operatorName = memsStaffName(profile);
+    draftAccountId = profile.id;
     await loadCalibrationOperators().catch(error => {
       console.warn("โหลดรายชื่อผู้ปฏิบัติงานจาก PM ไม่สำเร็จ", error);
       get("calOperatorHint").textContent = "โหลดรายชื่อจาก PM ไม่สำเร็จ · กรุณาโหลดหน้าใหม่";

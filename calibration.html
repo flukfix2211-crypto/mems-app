@@ -203,7 +203,11 @@
     <details><summary>ดูสูตรที่ใช้ในตาราง</summary><p id="rule"></p><p>SD ใช้ตัวหาร 2 จากการวัด 3 รอบ · UCA = SD ÷ √3 · U = 2 × √(UCA² + UCB1² + UCB2² + UCB3² + UCB4²)</p></details>
   </section>
 
-  <div class="cal-buttons"><button class="primary" id="calSave" type="submit">บันทึกผลสอบเทียบ</button></div>
+  <div class="cal-buttons">
+    <button class="primary" id="calSave" type="submit">บันทึกผลสอบเทียบ</button>
+    <button id="calSaveDraft" type="button" aria-describedby="calDraftStatus" hidden>บันทึกแบบร่าง</button>
+  </div>
+  <p id="calDraftStatus" role="status" hidden></p>
   </form>
   <section class="card" id="calHistory" aria-labelledby="calHistoryTitle" hidden>
     <h1 id="calHistoryTitle">ประวัติการสอบเทียบ</h1>
@@ -350,7 +354,7 @@
 <script src="calibration-calculation.js"></script>
 <script src="calibration-autofill.js?v=1"></script>
 <script src="calibration-form.js?v=account-autofill-1"></script>
-<script src="calibration.js?v=20261208-certificate-headings-1"></script>
+<script src="calibration.js?v=20261217-infusion-draft-1"></script>
 <script src="site-footer.js?v=1.1"></script>
 <script src="mems-controls.js?v=20261117-office-1"></script>
 </body>

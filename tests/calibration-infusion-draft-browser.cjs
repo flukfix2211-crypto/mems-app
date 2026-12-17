@@ -1,0 +1,137 @@
+const { chromium } = require('playwright');
+const fs = require('node:fs');
+const path = require('node:path');
+const assert = require('node:assert/strict');
+
+const root = path.join(__dirname, '..');
+const fixtures = [
+  { id: 'pump-a', method: 'infusion', name: 'Test Infusion Pump', tool_code: 'TEST-A', department: 'Test' },
+  { id: 'pump-b', method: 'infusion', name: 'Test Infusion Pump', tool_code: 'TEST-B', department: 'Test' },
+  { id: 'thermometer', method: 'general', name: 'Test Thermometer', tool_code: 'TEST-C', department: 'Test' }
+];
+const fakeDb = `
+  const fixtures = ${JSON.stringify(fixtures)};
+  const MEMS_WARDS = [];
+  const fetchPreparationWards = async () => [];
+  const fetchAllPages = async make => (await make()).data;
+  let writes = [];
+  const supabase = {
+    from(table) {
+      let single = false, head = false;
+      const chain = {
+        select(_columns, options) { head = options?.head; return this; },
+        order() { return this; }, is() { return this; }, eq() { return this; },
+        gte() { return this; }, lt() { return this; }, range() { return this; },
+        maybeSingle() { single = true; return this; },
+        insert(value) { writes.push({ table, value }); return this; },
+        then(resolve, reject) {
+          const data = table === 'mems_calibration_tools' ? fixtures :
+            table === 'mems_report_operators' ? [{ name: 'Tester', position: 'Test' }] : [];
+          return Promise.resolve({ data: single || head ? null : data, count: data.length, error: null })
+            .then(resolve, reject);
+        }
+      };
+      return chain;
+    },
+    async rpc(name, args) {
+      if (name !== 'mems_next_calibration_certificate') throw new Error('Unexpected RPC: ' + name);
+      return { data: args.p_calibration_date.slice(2, 4) + 'PH0001', error: null };
+    }
+  };
+  const memsGuard = async () => ({ id: sessionStorage.getItem('account') || 'account-a' });
+  const memsIsAdmin = () => false, memsIsSuperAdmin = () => false;
+  const memsStaffName = () => 'Tester';
+  const memsSelectStaffName = (element, name) => { element.value = name; };
+  const memsWithSaveFeedback = action => action();
+`;
+
+(async () => {
+  const browser = await chromium.launch({
+    headless: true, executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', args: ['--no-sandbox']
+  });
+  try {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(5000);
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('dialog', dialog => dialog.dismiss());
+    await page.route('**/*', async route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== 'https://mems.test') return route.abort();
+      const name = url.pathname.slice(1);
+      if (name === 'supabase-client.js') {
+        return route.fulfill({ contentType: 'text/javascript', body: fakeDb });
+      }
+      if (['vendor/supabase.js', 'auth.js', 'mems-save-feedback.js', 'site-footer.js', 'mems-controls.js'].includes(name)) {
+        return route.fulfill({ contentType: 'text/javascript', body: '' });
+      }
+      const file = path.resolve(root, name);
+      if (!file.startsWith(root + path.sep) || !fs.existsSync(file)) return route.fulfill({ status: 404 });
+      return route.fulfill({ path: file });
+    });
+    const open = async id => {
+      await page.locator('#calQueueTab').click();
+      await page.locator('[data-tool-id="' + id + '"]').click();
+      await page.locator('#calQueuePreviewStart').click();
+      await page.locator('#calForm').waitFor({ state: 'visible' });
+    };
+    const field = col => page.locator('#sheets [data-sheet="0"] [data-row="0"] [data-col="' + col + '"]');
+    const hasWrites = () => page.evaluate(() => writes.length);
+    const draft = page.locator('#calSaveDraft');
+    const msg = page.locator('#calDraftStatus');
+
+    await page.goto('https://mems.test/calibration.html');
+    await open('pump-a');
+    await field(1).fill('10');
+    await field(2).fill('0');
+    await page.locator('#calNotes').fill('Test note');
+    await page.locator('#calSave').click();
+    await page.getByText(/Standard Reading ให้ครบ 2 รอบ/).waitFor();
+    assert.equal(await hasWrites(), 0);
+    await page.evaluate(() => { window.originalSetItem = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error('quota'); }; });
+    await draft.click();
+    assert.match(await msg.innerText(), /บันทึกแบบร่างไม่ได้/);
+    await page.evaluate(() => { Storage.prototype.setItem = window.originalSetItem; });
+    await draft.click();
+    assert.match(await msg.innerText(), /บันทึกแบบร่างแล้ว/);
+    assert.equal(await field(4).inputValue(), '');
+    assert.equal(await hasWrites(), 0);
+
+    await page.reload();
+    await page.locator('#calQueueTab').click();
+    await page.getByText('มีแบบร่าง', { exact: true }).waitFor();
+    await open('pump-b');
+    assert.equal(await field(2).inputValue(), '');
+    await open('pump-a');
+    assert.equal(await field(1).inputValue(), '10');
+    assert.equal(await field(2).inputValue(), '0');
+    assert.equal(await field(4).inputValue(), '');
+    assert.equal(await page.locator('#calNotes').inputValue(), 'Test note');
+
+    await page.evaluate(() => sessionStorage.setItem('account', 'account-b'));
+    await page.reload();
+    await open('pump-a');
+    assert.equal(await field(2).inputValue(), '');
+    await open('thermometer');
+    assert.equal(await draft.isVisible(), false);
+
+    await page.evaluate(() => sessionStorage.setItem('account', 'account-a'));
+    await page.reload();
+    await open('pump-a');
+    assert.equal(await field(2).inputValue(), '0');
+    // An omitted parameter still follows the existing confirmation behavior.
+    await field(4).fill('10.1');
+    await page.locator('#calSave').click();
+    assert.equal(await hasWrites(), 0);
+    page.removeAllListeners('dialog');
+    page.on('dialog', dialog => dialog.accept());
+    await page.locator('#calSave').click();
+    await page.waitForFunction(() => writes.length === 1);
+    await page.locator('#calHistory').waitFor({ state: 'visible' });
+    assert.equal(await page.evaluate(() => localStorage.length), 0);
+    assert.deepEqual(errors, []);
+    console.log('Infusion draft: valid final result only, incomplete save, quota error, reload, account/tool isolation, other method, cleanup.');
+  } finally {
+    await browser.close();
+  }
+})().catch(error => { console.error(error); process.exitCode = 1; });
