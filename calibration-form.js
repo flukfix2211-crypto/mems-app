@@ -29,6 +29,39 @@ const fixedSetpoints = {
   "digital-bp": [nibpSetpoints[0], nibpSetpoints[1], null, nibpSetpoints[2], null]
 };
 const usesNibpWorkbook = (method, sheetIndex) => Boolean(fixedSetpoints[method]?.[sheetIndex]);
+// Numeric test points from ฟอร์มทดสอบ69. Null leaves the sheet manual.
+const calibrationPresets = {
+  "manual-bp": [[0, 50, 100, 150, 200, 250]],
+  "flowmeter": [[2, 4, 6, 10]],
+  "refrig": [[4]],
+  "weight-adult": [[0, 20, 40, 60, 80]],
+  "weight-neo": [[0, 1000, 2000, 3000, 4000, 5000, 8000]],
+  "centrifuge": [[1500, 3000, 4000, 5000], [180, 300, 420]],
+  "hematocrit": [[12000], [180, 300, 420]],
+  "rotator": [null, [180, 300, 420]],
+  "serofuge": [[3000], [180, 300, 420]],
+  "alarm": [[180, 300, 420]],
+  "syringe": [[5, 20, 50], [5, 10, 20]],
+  "defibrillator": [[10, 20, 50, 100, 200, 300, 360], [30, 60, 120], [98, 94, 90]],
+  "analytical-balance": [[0, 5, 10, 20, 40, 50, 100, 150, 200]],
+  "patient-thermometer": [[37]],
+  "water-bath": [[37]],
+  "dry-bath": [[37]],
+  ekg: [null, [30, 60, 120], [25, 50]],
+  "infant-incubator": [[33, 35], [35, 37], [60, 80]],
+  "infant-warmer": [[33, 35, 37]],
+  "patient-monitor": [null, null, null, [30, 60, 120], [98, 94, 90]],
+  "pulse-oxymeter": [[98, 95, 94, 90], [160, 150, 120, 80]],
+  doptone: [[60, 120, 180, 210]],
+  "fetal-monitor": [[60, 120, 180, 210]],
+  amalgamator: [[4500]],
+  traction: [[20, 30, 40, 50]]
+};
+const alternateEnergy = [10, 20, 50, 100, 150, 200, 270];
+function matchesSettings(rows, points) {
+  return points?.length === rows.length && rows.every((row, i) => row[1] === String(points[i]));
+}
+
 const formatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 });
 const escapeValue = value => String(value).replace(/[&"<>]/g, char => ({
   "&": "&amp;", '"': "&quot;", "<": "&lt;", ">": "&gt;"
@@ -77,7 +110,12 @@ function render() {
       .map(label => '<th scope="col">' + label + '</th>').join("") + '</tr>';
   sheets.innerHTML = devices[device.value].map((config, i) => {
     const { rows, unit } = state[i];
-    const fixed = Boolean(fixedSetpoints[device.value]?.[i]);
+    const energy = device.value === "defibrillator" && i === 0;
+    const alternate = energy && matchesSettings(rows, alternateEnergy);
+    const preset = alternate || matchesSettings(rows, calibrationPresets[device.value]?.[i]);
+    const fixed = preset || usesNibpWorkbook(device.value, i);
+    const switchEnergy = energy && preset
+      ? '<button type="button" data-energy>เปลี่ยนชุดเป็น ' + (alternate ? 360 : 270) + ' J</button>' : "";
     const body = rows.map((row, index) => {
       const cells = entryColumns.map(({ label, index: col }) =>
         '<td data-label="' + label + '"><input type="number" inputmode="decimal" step="any" placeholder="—" aria-label="' +
@@ -89,9 +127,9 @@ function render() {
         '" aria-label="ลบจุดที่ ' + (index + 1) + '">×</button></td>') + '</tr>';
     }).join("");
     return '<section class="sheet" data-sheet="' + i + '"><div class="section-head"><h3>' +
-      config.title + (config.optional ? ' (ไม่บังคับ)' : '') + '</h3><label class="unit">หน่วย <input data-unit maxlength="12" value="' +
+      config.title + (config.optional ? ' (ไม่บังคับ)' : '') + '</h3>' + switchEnergy + '<label class="unit">หน่วย <input data-unit maxlength="12" value="' +
       escapeValue(unit) + '"></label></div><div class="scroll"><table aria-label="' +
-      config.title + '"><thead>' + tableHeader + (fixed ? "" : '<th scope="col" rowspan="2">ลบ</th>') +
+      config.title + '"><thead>' + (preset ? tableHeader.replace("ค่า STD", "UUC Setting") : tableHeader) + (fixed ? "" : '<th scope="col" rowspan="2">ลบ</th>') +
       '</tr>' + resultHeader + '</thead><tbody>' + body + '</tbody></table></div>' +
       (fixed ? '' : '<button type="button" class="add" data-add>+ เพิ่มจุดทดสอบ</button>') + '</section>';
   }).join("");
@@ -242,6 +280,16 @@ sheets.addEventListener("click", event => {
   const index = Number(button.closest("[data-sheet]").dataset.sheet);
   const state = rowsByDevice.get(device.value)[index];
   const { rows, standardAuto } = state;
+  if (button.hasAttribute("data-energy")) {
+    if (rows.some(row => row.slice(2).some(value => value !== ""))) {
+      alert("กรุณาล้างค่าที่วัดก่อนเปลี่ยนชุดพลังงาน");
+      return;
+    }
+    const points = matchesSettings(rows, alternateEnergy) ? calibrationPresets.defibrillator[0] : alternateEnergy;
+    state.rows = points.map((point, i) => blankMeasurementRow(i + 1, point));
+    render();
+    return;
+  }
   if (button.hasAttribute("data-add")) {
     rows.push([String(rows.length + 1), ...Array(7).fill("")]);
     standardAuto.push(Array(3).fill(true));
@@ -273,7 +321,7 @@ function blankMeasurementRow(point = 1, nominal = "") {
 
 function stateFor() {
   return devices[device.value].map(({ unit }, index) => {
-    const setpoints = fixedSetpoints[device.value]?.[index];
+    const setpoints = fixedSetpoints[device.value]?.[index] ?? calibrationPresets[device.value]?.[index];
     const rows = setpoints
       ? setpoints.map((nominal, point) => blankMeasurementRow(point + 1, nominal))
       : [blankMeasurementRow()];
