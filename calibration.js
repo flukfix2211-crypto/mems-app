@@ -98,6 +98,7 @@
   let registerMethod;
   let registeredTools = [];
   let registeredPage = 0;
+  let registryRequest = 0;
   let duplicateRequest = 0;
   let activeTool;
   let editingRecordId = null;
@@ -319,7 +320,15 @@
 
   async function storageChanged() {
     const fiscal = get("calStorageKind").value === "fiscal";
-    const keepQueue = !get("calQueue").hidden && (!fiscal || get("calFolder").value);
+    const ready = !fiscal || Boolean(get("calFolder").value);
+    for (const button of document.querySelectorAll("[data-storage]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.storage === get("calStorageKind").value));
+    }
+    get("calRegisterSave").disabled = !ready;
+    get("calFolderCreate").open = fiscal && !ready && get("calFolder").options.length === 1;
+    get("calStorageHint").textContent = !fiscal ? "ลงทะเบียน ID และเลขครุภัณฑ์ซ้ำได้"
+      : ready ? "ID และเลขครุภัณฑ์ต้องไม่ซ้ำในปีงบประมาณนี้" : "เลือกหรือสร้างปีงบประมาณเพื่อเริ่มงาน";
+    ++registryRequest;
     get("calFolderLabel").hidden = !fiscal;
     get("calFolderCreate").hidden = !fiscal;
     ++queueRequest;
@@ -333,15 +342,19 @@
     activeTool = null;
     pending = null;
     editingRecordId = null;
-    if (!keepQueue) showView("picker");
-    get("calStorageHint").textContent = fiscal
-      ? "ทะเบียนและผลสอบเทียบจะบันทึกแยกในโฟลเดอร์ปีงบประมาณที่เลือก"
-      : "ทะเบียนและผลสอบเทียบจะบันทึกในหมวดสอบเทียบทั่วไป";
-    if (keepQueue) await openQueue();
-    if (!fiscal || get("calFolder").value) await loadDashboardMetrics();
-    else for (const id of ["calMetricTools", "calMetricRecords", "calMetricMonth"]) get(id).textContent = "—";
+    for (const id of ["calMetricTools", "calMetricRecords", "calMetricMonth"]) get(id).textContent = "—";
+    if (!get("calQueue").hidden) await openQueue();
+    if (!get("calRegistered").hidden) await openRegisteredTools();
+    if (ready) await loadDashboardMetrics();
   }
 
+  for (const button of document.querySelectorAll("[data-storage]")) {
+    button.addEventListener("click", guarded(() => {
+      if (button.dataset.storage === get("calStorageKind").value) return;
+      get("calStorageKind").value = button.dataset.storage;
+      return storageChanged();
+    }));
+  }
   get("calStorageKind").addEventListener("change", guarded(storageChanged));
   get("calFolder").addEventListener("change", guarded(storageChanged));
   get("calCreateFolder").addEventListener("click", guarded(async () => {
@@ -630,6 +643,9 @@
 
   function openQueuePreview(tool) {
     queuePreviewTool = tool;
+    const scope = get("calPreviewScope");
+    scope.classList.toggle("annual", Boolean(tool.folder_id));
+    scope.textContent = tool.folder_id ? "ประจำปี · " + get("calFolder").selectedOptions[0].text.replace("📁 ", "") : "สอบเทียบทั่วไป";
     get("calQueuePreviewTitle").textContent = tool.name;
     get("calQueuePreviewStart").textContent = readInfusionDraft(tool) ? "กรอกแบบร่างต่อ →" : "เริ่มสอบเทียบ →";
     const details = get("calQueuePreviewDetails");
@@ -653,9 +669,10 @@
     const search = memsCreateEquipmentSearch(query);
     const department = get("calQueueDepartment").value;
     const method = get("calQueueType").value;
+    const draftsOnly = get("calQueueDrafts").checked;
     const groupKey = get("calQueueGroup").value;
     const groupOf = tool => groupKey === "department" ? tool.department : typeNames[tool.method];
-    const matches = tools.filter(tool => (!department || tool.department === department)
+    const matches = tools.filter(tool => (!draftsOnly || readInfusionDraft(tool)) && (!department || tool.department === department)
       && (!method || tool.method === method)
       && search.matches({ equipment: tool.name, identifiers: [tool.tool_code, tool.inventory_no, tool.serial_number],
         text: [tool.department, tool.manufacturer, tool.model] }));
@@ -685,34 +702,49 @@
         cover.className = "cal-discover-cover";
         cover.setAttribute("aria-hidden", "true");
         cover.dataset.method = tool.method;
-        const code = document.createElement("span");
-        code.textContent = tool.tool_code;
-        cover.append(code);
+        cover.innerHTML = CalStudio.instrumentArt(typeNames[tool.method]);
         const text = document.createElement("div");
         text.className = "cal-discover-info";
-        const name = document.createElement("strong");
-        name.textContent = tool.name;
-        const details = document.createElement("p");
-        details.textContent = [typeNames[tool.method], tool.department, "ID " + tool.tool_code,
-          tool.inventory_no && "ครุภัณฑ์ " + tool.inventory_no,
-          [tool.manufacturer, tool.model].filter(Boolean).join(" ")].filter(Boolean).join(" · ");
-        text.append(name, details);
+        const label = document.createElement("strong");
+        label.textContent = tool.name;
+        const code = document.createElement("span");
+        code.className = "queue-code";
+        code.textContent = "ID " + tool.tool_code;
+        text.append(label, code);
         if (readInfusionDraft(tool)) {
-          const draftLabel = document.createElement("p");
-          draftLabel.textContent = "มีแบบร่าง";
-          text.append(draftLabel);
+          const draft = document.createElement("span");
+          draft.className = "queue-draft";
+          draft.textContent = "มีแบบร่าง";
+          text.append(draft);
+        }
+        const details = document.createElement("div");
+        details.className = "queue-meta";
+        const model = [tool.manufacturer, tool.model].filter(Boolean).join(" ");
+        for (const value of [tool.name !== typeNames[tool.method] && typeNames[tool.method], tool.department,
+          tool.inventory_no && "ครุภัณฑ์ " + tool.inventory_no, [model, tool.serial_number && "S/N " + tool.serial_number].filter(Boolean).join(" · ")]) {
+          if (!value) continue;
+          const line = document.createElement("span");
+          line.textContent = value;
+          details.append(line);
         }
         const button = document.createElement("button");
         button.type = "button";
         button.dataset.toolId = tool.id;
-        button.textContent = "ดูรายละเอียด →";
+        button.textContent = "ดูรายละเอียด";
         button.setAttribute("aria-label", "ดูรายละเอียด " + tool.name + " " + tool.tool_code);
-        row.append(cover, text, button);
+        row.append(cover, text, details, button);
         grid.append(row);
       }
       list.append(section);
     }
-    get("calQueueClear").hidden = !(get("calQueueSearch").value || department || method);
+    if (!matches.length) {
+      const empty = document.createElement("p");
+      empty.className = "queue-empty";
+      empty.textContent = !tools.length ? "ยังไม่มีเครื่องมือในทะเบียนนี้" : draftsOnly
+        ? "ไม่พบแบบร่างในเบราว์เซอร์นี้ตามเงื่อนไขที่เลือก" : "ลองเปลี่ยนคำค้นหาหรือล้างตัวกรอง";
+      list.append(empty);
+    }
+    get("calQueueClear").hidden = !(get("calQueueSearch").value || department || method || draftsOnly);
     get("calQueueCount").textContent = matches.length
       ? "พบ " + matches.length + " เครื่อง · หน้า " + (queuePage + 1) + " / " + Math.ceil(matches.length / pageSize)
       : "ไม่พบเครื่องมือในทะเบียนตามที่ค้นหา";
@@ -721,12 +753,6 @@
   }
 
   async function openQueue() {
-    if (get("calStorageKind").value === "fiscal" && !get("calFolder").value) {
-      openPicker();
-      get("calFolder").focus();
-      notify("เลือกหรือสร้างโฟลเดอร์ปีงบประมาณ แล้วเปิดคิวสอบเทียบ");
-      return;
-    }
     showView("queue");
     const request = ++queueRequest;
     get("calQueueList").replaceChildren();
@@ -735,9 +761,27 @@
     get("calQueueNext").disabled = true;
     get("calQueueTitle").focus({ preventScroll: true });
     window.scrollTo(0, 0);
-    notify("ค้นหาและเลือกเครื่องที่จะสอบเทียบ");
-    const data = await fetchAllPages(() => inFolder(supabase.from("mems_calibration_tools").select("*")).order("id"));
+    notify("");
+    get("calQueueFilters").inert = true;
+    get("calQueueDrafts").disabled = get("calQueueClear").disabled = true;
+    tools = [];
+    if (get("calStorageKind").value === "fiscal" && !get("calFolder").value) {
+      get("calQueueCount").textContent = "กรุณาเลือกปีงบประมาณ";
+      get("calFolder").focus();
+      return;
+    }
+    const folder = selectedFolder();
+    let data;
+    try {
+      data = await fetchAllPages(() => inFolder(supabase.from("mems_calibration_tools").select("*"), folder).order("id"));
+    } catch (error) {
+      if (request !== queueRequest) return;
+      get("calQueueCount").textContent = "โหลดคิวไม่สำเร็จ กรุณาเปิดคิวใหม่";
+      throw error;
+    }
     if (request !== queueRequest) return;
+    get("calQueueFilters").inert = false;
+    get("calQueueDrafts").disabled = get("calQueueClear").disabled = false;
     tools = data;
     const queueDepartments = [...new Set(tools.map(tool => tool.department))].sort((a,b) => a.localeCompare(b,"th"));
     setOptions(get("calQueueDepartment"), queueDepartments.map(name => [name, name]), "ทุกหน่วยงาน");
@@ -751,15 +795,16 @@
     registerMethod = method;
     clearDuplicateNotice();
     get("calRegisterName").value = typeNames[method];
-    get("calRegisterTitle").textContent = "ลงทะเบียน · " + typeNames[method];
+    get("calRegisterArt").innerHTML = CalStudio.instrumentArt(typeNames[method]);
     showView("register");
-    notify("กรอกรายละเอียดเครื่องมือสำหรับทะเบียนสอบเทียบ");
-    get("calRegisterTitle").focus();
+    notify("");
+    get("calRegisterCode").focus({ preventScroll: true });
+    window.scrollTo(0, 0);
   }
 
-  function loadRegisteredTools() {
+  function loadRegisteredTools(folder = selectedFolder()) {
     return fetchAllPages(() => inFolder(supabase.from("mems_calibration_tools")
-      .select("id,tool_code,name,department,method,manufacturer,model,created_at"))
+      .select("id,tool_code,inventory_no,serial_number,name,department,method,manufacturer,model,created_at"), folder)
       .order("created_at", { ascending: false }).order("id", { ascending: false }));
   }
 
@@ -772,12 +817,18 @@
     get("calDuplicateNotice").hidden = true;
     get("calDuplicateNotice").textContent = "";
     get("calRegisterCode").removeAttribute("aria-invalid");
+    get("calInventory").removeAttribute("aria-invalid");
   }
 
   async function warnDuplicate(code) {
     if (!selectedFolder()) return false;
     const request = ++duplicateRequest;
-    const match = (await loadRegisteredTools()).find(item => item.tool_code.toLowerCase() === code.toLowerCase());
+    const inventory = get("calInventory").value.trim();
+    const registered = await loadRegisteredTools();
+    const sameCode = registered.find(item => item.tool_code.toLowerCase() === code.toLowerCase());
+    const match = sameCode || (inventory && inventory !== "-" && registered.find(item =>
+      item.inventory_no?.trim().toLowerCase() === inventory.toLowerCase()));
+    if (request !== duplicateRequest && !get("calRegister").inert) return false;
     if (!match) return false;
     const { data, error } = await supabase.from("mems_calibrations")
       .select("calibrated_on").eq("tool_id", match.id)
@@ -788,9 +839,10 @@
       const machine = [match.name, match.manufacturer, match.model].filter(Boolean).join(" ");
       const last = error ? "ตรวจสอบวันที่สอบเทียบล่าสุดไม่ได้"
         : data ? "สอบเทียบล่าสุด " + dateLabel(data.calibrated_on) : "ยังไม่มีประวัติสอบเทียบ";
-      notice.textContent = "ID " + match.tool_code + " ซ้ำ · " + machine + " · หน่วยงาน " + match.department +
+      const duplicate = sameCode ? "ID " + match.tool_code : "เลขครุภัณฑ์ " + inventory;
+      notice.textContent = duplicate + " ซ้ำ · " + machine + " · หน่วยงาน " + match.department +
         " · ลงทะเบียนเมื่อ " + registrationDate(match.created_at) + " · " + last;
-      get("calRegisterCode").setAttribute("aria-invalid", "true");
+      get(sameCode ? "calRegisterCode" : "calInventory").setAttribute("aria-invalid", "true");
     }
     return true;
   }
@@ -809,9 +861,13 @@
       const name = document.createElement("strong");
       name.textContent = [tool.name, tool.manufacturer, tool.model].filter(Boolean).join(" ");
       const details = document.createElement("p");
-      details.textContent = "ID " + tool.tool_code + " · " + tool.department + " · ลงทะเบียนเมื่อ " + registrationDate(tool.created_at);
+      details.textContent = ["ID " + tool.tool_code, tool.inventory_no && "ครุภัณฑ์ " + tool.inventory_no,
+        tool.serial_number && "S/N " + tool.serial_number, tool.department, "ลงทะเบียนเมื่อ " + registrationDate(tool.created_at)].filter(Boolean).join(" · ");
       content.append(name, details);
-      row.append(content, trashButton("tool", tool.id, name.textContent));
+      const picture = document.createElement("span");
+      picture.className = "cal-discover-cover";
+      picture.innerHTML = CalStudio.instrumentArt(typeNames[tool.method]);
+      row.append(picture, content, trashButton("tool", tool.id, name.textContent));
       list.append(row);
     }
     get("calRegisteredCount").textContent = matches.length
@@ -821,33 +877,43 @@
   }
 
   async function openRegisteredTools() {
-    selectedFolder();
+    const request = ++registryRequest;
     showView("registered");
-    get("calRegisteredTitle").focus();
+    get("calRegisteredTitle").focus({ preventScroll: true });
+    window.scrollTo(0, 0);
     get("calRegisteredSearch").value = "";
     get("calRegisteredSearch").disabled = true;
     get("calRegisteredList").replaceChildren();
     get("calRegisteredPrev").disabled = true;
     get("calRegisteredNext").disabled = true;
+    if (get("calStorageKind").value === "fiscal" && !get("calFolder").value) {
+      get("calRegisteredCount").textContent = "กรุณาเลือกปีงบประมาณ";
+      get("calFolder").focus();
+      return;
+    }
     get("calRegisteredCount").textContent = "กำลังโหลดทะเบียน…";
     try {
-      registeredTools = await loadRegisteredTools();
+      const items = await loadRegisteredTools();
+      if (request !== registryRequest) return;
+      registeredTools = items;
       registeredPage = 0;
       renderRegisteredTools();
     } catch (error) {
+      if (request !== registryRequest) return;
       get("calRegisteredCount").textContent = "โหลดทะเบียนไม่สำเร็จ";
       throw error;
     } finally {
-      get("calRegisteredSearch").disabled = false;
+      if (request === registryRequest) get("calRegisteredSearch").disabled = false;
     }
   }
 
   async function registerTool() {
     const method = registerMethod;
+    const folder = selectedFolder();
     const tool = Object.fromEntries([...new FormData(get("calRegister"))].map(([key, value]) => [key, value.trim()]));
     if (!tool.name || !tool.tool_code) throw new Error("กรุณากรอกชื่อและ ID เครื่องมือ");
     if (await warnDuplicate(tool.tool_code)) return;
-    const { error } = await memsWithSaveFeedback(() => supabase.from("mems_calibration_tools").insert({ ...tool, method, folder_id: selectedFolder() }));
+    const { error } = await memsWithSaveFeedback(() => supabase.from("mems_calibration_tools").insert({ ...tool, method, folder_id: folder }));
     if (error?.code === "23505") {
       if (await warnDuplicate(tool.tool_code)) return;
       throw new Error("ID หรือเลขครุภัณฑ์ซ้ำในปีงบประมาณนี้");
@@ -894,7 +960,7 @@
       const failed = result.status !== "fulfilled" || result.value.error;
       value.textContent = failed ? "—" : new Intl.NumberFormat("th-TH").format(result.value.count || 0);
       value.setAttribute("aria-label", failed ? labels[index] + " โหลดไม่สำเร็จ" : labels[index] + " " + (result.value.count || 0));
-      if (failed) value.closest(".cal-dashboard-stat").classList.add("is-unavailable");
+      value.closest(".cal-dashboard-stat").classList.toggle("is-unavailable", Boolean(failed));
     });
   }
 
@@ -1073,7 +1139,8 @@
 
   function showView(view) {
     const views = { picker: "calPicker", register: "calRegister", registered: "calRegistered", queue: "calQueue", form: "calForm", history: "calHistory" };
-    get("calStorage").hidden = view === "history" || view === "form";
+    get("calWorkHead").hidden = view === "history" || view === "form";
+    for (const heading of document.querySelectorAll("[data-work]")) heading.hidden = heading.dataset.work !== view;
     if (view !== "history") clearTimeout(searchTimer);
     get("calLocation").textContent = {
       picker: "ลงทะเบียนเครื่องมือ", register: "ลงทะเบียนเครื่องมือ", registered: "ทะเบียนเครื่องมือ",
@@ -1086,17 +1153,60 @@
   }
 
   function populateCalibrationTypes() {
-    const groups = Object.groupBy(additionalCalibrationTypes.filter(type => !type.legacy), type => type.group);
-    for (const [name, types] of Object.entries(groups)) {
-      const section = document.createElement("section");
-      section.className = "cal-type-group";
-      section.innerHTML = '<h2>' + escapeValue(name) + '</h2><div class="cal-type-grid">' +
-        types.map(type => '<button class="cal-type" type="button" data-cal-method="' + escapeValue(type.method) + '">' +
-          '<span class="cal-type-icon" aria-hidden="true">◎</span><span><strong>' + escapeValue(type.label) +
-          '</strong><small>' + escapeValue(type.name) +
-          '</small></span><span class="cal-type-arrow" aria-hidden="true">→</span></button>').join("") + '</div>';
-      get("calExtraTypes").append(section);
+    const types = [
+      { method: "general", name: typeNames.general, label: "เทอร์โมมิเตอร์ทั่วไป", group: "อุณหภูมิ" },
+      { method: "refrig", name: typeNames.refrig, label: "เทอร์โมมิเตอร์ตู้เย็น", group: "อุณหภูมิ" },
+      ...additionalCalibrationTypes.filter(type => !type.legacy)
+    ];
+    const groupSelect = get("calTypeGroup");
+    const search = get("calTypeSearch");
+    const normalize = text => text.normalize("NFKC").toLowerCase().replace(/[-. ]/g, "");
+    const groups = new Map();
+    const items = [];
+    for (const type of types) {
+      if (!groups.has(type.group)) {
+        const section = document.createElement("section");
+        section.className = "cal-type-group";
+        const heading = document.createElement("h3");
+        heading.textContent = type.group;
+        const grid = document.createElement("div");
+        grid.className = "cal-type-grid";
+        section.append(heading, grid);
+        get("calExtraTypes").append(section);
+        groups.set(type.group, grid);
+        groupSelect.add(new Option(type.group, type.group));
+      }
+      const button = document.createElement("button");
+      button.type = "button";
+      button.dataset.calMethod = type.method;
+      button.className = "cal-type";
+      const fields = devices[type.method].map(field => field.title).join(" · ");
+      const caption = type.label === type.name ? fields : type.name;
+      button.innerHTML = '<span class="cal-discover-cover" aria-hidden="true">' +
+        CalStudio.instrumentArt(type.name) + '</span><span><strong>' + escapeValue(type.label) +
+        '</strong><small>' + escapeValue(caption) + '</small></span>';
+      groups.get(type.group).append(button);
+      items.push({button, group: type.group, text: normalize([type.name, type.label, type.method, type.group, fields].join(" "))});
     }
+    function filterTypes() {
+      const term = normalize(search.value.trim());
+      let visible = 0;
+      for (const item of items) {
+        item.button.hidden = Boolean(groupSelect.value && groupSelect.value !== item.group) || !item.text.includes(term);
+        if (!item.button.hidden) visible++;
+      }
+      for (const grid of groups.values()) grid.parentElement.hidden = !grid.querySelector("button:not([hidden])");
+      get("calTypeCount").textContent = visible;
+      get("calNoTypes").hidden = visible !== 0;
+    }
+    search.addEventListener("input", filterTypes);
+    groupSelect.addEventListener("change", filterTypes);
+    get("calTypeClear").onclick = () => {
+      search.value = groupSelect.value = "";
+      filterTypes();
+      search.focus();
+    };
+    filterTypes();
     for (const name of cal1CatalogueOnly) {
       const entry = document.createElement("li");
       entry.textContent = name;
@@ -1107,8 +1217,9 @@
 
   function openPicker() {
     showView("picker");
-    notify("เลือกประเภทเครื่องมือเพื่อเริ่มลงทะเบียน");
-    get("calPickerTitle").focus();
+    notify("");
+    get("calPickerTitle").focus({ preventScroll: true });
+    window.scrollTo(0, 0);
   }
 
   async function reserveCertificate(date) {
@@ -1980,8 +2091,10 @@
   }
 
   get("calRegister").addEventListener("submit", guarded(async () => {
-    get("calRegister").inert = true;
-    try { await registerTool(); } finally { get("calRegister").inert = false; }
+    get("calRegister").inert = get("calWorkHead").inert = true;
+    try { await registerTool(); } finally {
+      get("calRegister").inert = get("calWorkHead").inert = false;
+    }
   }, get("calRegisterSave")));
   const departmentDialog = get("calDepartmentDialog");
   const departmentForm = get("calDepartmentForm");
@@ -2048,17 +2161,29 @@
   });
   get("calRegisteredPrev").addEventListener("click", () => { registeredPage--; renderRegisteredTools(); });
   get("calRegisteredNext").addEventListener("click", () => { registeredPage++; renderRegisteredTools(); });
-  get("calRegisterCode").addEventListener("input", clearDuplicateNotice);
-  get("calRegisterCode").addEventListener("blur", guarded(async () => {
-    const code = get("calRegisterCode").value.trim();
-    if (code && !get("calRegister").inert && !get("calRegister").hidden) await warnDuplicate(code);
+  for (const input of [get("calRegisterCode"), get("calInventory")]) {
+    input.addEventListener("input", clearDuplicateNotice);
+    input.addEventListener("blur", guarded(async () => {
+      if (get("calRegister").inert || get("calRegister").hidden || get("calRegisterSave").disabled) return;
+      const code = get("calRegisterCode").value.trim();
+      if (code || get("calInventory").value.trim()) await warnDuplicate(code);
+    }));
+  }
+  get("calOpenQueueFromRegister").addEventListener("click", guarded(() => {
+    clearQueueFilters();
+    return openQueue();
   }));
+  get("calQueueDrafts").addEventListener("change", () => { queuePage = 0; renderQueue(); });
   get("calQueueTab").addEventListener("click", guarded(openQueue));
   get("calQueueFilters").addEventListener("submit", event => event.preventDefault());
   get("calQueueFilters").addEventListener("input", () => { queuePage = 0; renderQueue(); });
-  get("calQueueClear").addEventListener("click", () => {
+  function clearQueueFilters() {
     for (const id of ["calQueueSearch", "calQueueDepartment", "calQueueType"]) get(id).value = "";
     queuePage = 0;
+    get("calQueueDrafts").checked = false;
+  }
+  get("calQueueClear").addEventListener("click", () => {
+    clearQueueFilters();
     get("calQueueSearch").focus();
     renderQueue();
   });
@@ -2101,9 +2226,9 @@
   get("calQueueRegister").addEventListener("click", openPicker);
   get("calPickerQueueButton").addEventListener("click", guarded(openQueue));
   get("calPickerHistoryButton").addEventListener("click", guarded(() => {
-    historyScope = selectedFolder() ? "annual" : "general";
+    historyScope = get("calStorageKind").value === "fiscal" ? "annual" : "general";
     resetHistoryFilters();
-    return openHistory({ useActiveFolder: true });
+    return openHistory({ useActiveFolder: Boolean(get("calFolder").value) });
   }));
   get("calBack").addEventListener("click", guarded(async () => {
     if (editingRecordId) {
@@ -2121,7 +2246,13 @@
   get("calHistoryTab").addEventListener("click", guarded(openHistory));
   get("calPicker").addEventListener("click", event => {
     const button = event.target.closest("[data-cal-method]");
-    if (button) openRegistration(button.dataset.calMethod);
+    if (!button) return;
+    if (get("calStorageKind").value === "fiscal" && !get("calFolder").value) {
+      get("calFolder").focus();
+      notify("เลือกหรือสร้างปีงบประมาณก่อนลงทะเบียน");
+      return;
+    }
+    openRegistration(button.dataset.calMethod);
   });
   get("calFilters").addEventListener("submit", guarded(applyFilters));
   get("calPrev").addEventListener("click", guarded(() => { page--; return loadHistory(); }));

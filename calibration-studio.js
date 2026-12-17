@@ -1,5 +1,10 @@
 const CalStudio = (() => {
 const paths={
+scale:"M5 3h14q2 0 2 2v14q0 2-2 2H5q-2 0-2-2V5q0-2 2-2M7 8q5-4 10 0l-2 4H9zM12 12l2-4",
+clock:"M21 13a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 8v5l3 2M5 2 2 5m17-3 3 3",
+lab:"M8 3h8m-6 0v7L4 19q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8",
+gauge:"M4 18a10 10 0 1 1 16 0zM12 14l4-6M6 12h1m5-6v1m5 5h1",
+xray:"M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M12 7v10m-4-7 4-2 4 2m-8 4 4-2 4 2",
 history:'M3 11a9 9 0 1 1 2 7M3 4v7h7M12 7v5l3 2',
 box:'m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10M7.5 4.5l9 5',
 activity:'M2 12h5l3-9 4 18 3-9h5',
@@ -110,7 +115,13 @@ function entry(cell, main, sub) {
 function instrumentArt(type) {
   const picture = [/infusion/i,/defib/i,/blood pressure|nibp/i,/patient monitor/i,/syringe/i,/thermo/i]
     .findIndex(pattern => pattern.test(type));
-  return art(picture);
+  if (picture >= 0) return art(picture);
+  if (/weight|balance/i.test(type)) return icon("scale");
+  if (/timer|clock/i.test(type)) return icon("clock");
+  if (/x[- ]?ray/i.test(type)) return icon("xray");
+  if (/flow|gas|suction|regulator|vacuum|anaesthesia/i.test(type)) return icon("gauge");
+  if (/fuge|hematocrit|bath|amalgam|rotator/i.test(type)) return icon("lab");
+  return icon("activity");
 }
 function renderRow(row, date, trash) {
   const tr = document.createElement("tr");

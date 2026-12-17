@@ -11,6 +11,11 @@ const assert=require('node:assert/strict');
  for(const file of ['calibration-catalogue.js','calibration-calculation.js','calibration-autofill.js','calibration-form.js'])await page.addScriptTag({path:path.join(root,file)});
  await page.evaluate(()=>{document.querySelector('#calForm').hidden=false;document.querySelector('#calWorkspace').hidden=false;device.value='flowmeter';device.dispatchEvent(new Event('change'));});
  const field=n=>page.locator('#sheets [data-sheet="0"] [data-row="0"] [data-col="'+n+'"]');
+ // Form 69 fixes the Flowmeter setpoints. Check the preset before testing editable STD cells.
+ assert.equal(await field(1).isEditable(),false);
+ assert.equal(await field(1).inputValue(),'2');
+ assert.equal(await field(2).inputValue(),'');
+ await page.evaluate(()=>{device.value='general';device.dispatchEvent(new Event('change'));});
  await field(1).fill('2');assert.equal(await field(2).inputValue(),'');assert.equal(await field(4).inputValue(),'');
  await page.evaluate(()=>{calibrationAutofillPreferences.standard=true;calibrationAutofillPreferences.device=true;});
  await field(1).fill('4');for(const n of [2,4,6])assert.equal(await field(n).inputValue(),'4');
