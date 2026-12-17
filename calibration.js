@@ -314,6 +314,7 @@
 
   async function storageChanged() {
     const fiscal = get("calStorageKind").value === "fiscal";
+    const keepHistory = !get("calHistory").hidden && (!fiscal || get("calFolder").value);
     get("calFolderLabel").hidden = !fiscal;
     get("calFolderCreate").hidden = !fiscal;
     ++queueRequest;
@@ -327,10 +328,11 @@
     activeTool = null;
     pending = null;
     editingRecordId = null;
-    showView("picker");
+    if (!keepHistory) showView("picker");
     get("calStorageHint").textContent = fiscal
       ? "ทะเบียนและผลสอบเทียบจะบันทึกแยกในโฟลเดอร์ปีงบประมาณที่เลือก"
       : "ทะเบียนและผลสอบเทียบจะบันทึกในหมวดสอบเทียบทั่วไป";
+    if (keepHistory) await openHistory();
     if (!fiscal || get("calFolder").value) await loadDashboardMetrics();
     else for (const id of ["calMetricTools", "calMetricRecords", "calMetricMonth"]) get(id).textContent = "—";
   }
@@ -768,6 +770,7 @@
   }
 
   async function warnDuplicate(code) {
+    if (!selectedFolder()) return false;
     const request = ++duplicateRequest;
     const match = (await loadRegisteredTools()).find(item => item.tool_code.toLowerCase() === code.toLowerCase());
     if (!match) return false;
@@ -842,7 +845,7 @@
     const { error } = await memsWithSaveFeedback(() => supabase.from("mems_calibration_tools").insert({ ...tool, method, folder_id: selectedFolder() }));
     if (error?.code === "23505") {
       if (await warnDuplicate(tool.tool_code)) return;
-      throw new Error("ID เครื่องมือนี้มีในทะเบียนสอบเทียบแล้ว");
+      throw new Error("ID หรือเลขครุภัณฑ์ซ้ำในปีงบประมาณนี้");
     }
     if (error) throw error;
     if (registerMethod === method) {
@@ -1086,11 +1089,13 @@
   }
 
   async function reserveCertificate(date) {
-    const { data, error } = await supabase.rpc("mems_next_calibration_certificate", {
+    const annual = Boolean(selectedFolder());
+    const rpc = annual ? "mems_next_annual_calibration_certificate" : "mems_next_calibration_certificate";
+    const { data, error } = await supabase.rpc(rpc, {
       p_calibration_date: date || today()
     });
     if (error) throw error;
-    if (typeof data !== "string" || !/^\d{2}PH\d{4,}$/.test(data) && !/^CA-5-\d{2}-10731-\d+$/.test(data)) {
+    if (typeof data !== "string" || (annual ? !/^CAL\d{2}-PH\d{4,}$/.test(data) : !/^\d{2}PH\d{4,}$/.test(data) && !/^CA-5-\d{2}-10731-\d+$/.test(data))) {
       throw new Error("ระบบออกเลขใบรับรองไม่สำเร็จ กรุณาลองเปิดแบบบันทึกอีกครั้ง");
     }
     get("calCertificate").value = data;
@@ -1102,6 +1107,10 @@
     if (!date) return;
     const expectedYear = date.slice(2, 4);
     const certificate = get("calCertificate").value;
+    if (selectedFolder()) {
+      if (!/^CAL\d{2}-PH\d{4,}$/.test(certificate) || certificate.slice(3, 5) !== expectedYear) await reserveCertificate(date);
+      return;
+    }
     const legacyYear = certificate.match(/^CA-5-(\d{2})-/)?.[1];
     const currentYear = certificate.match(/^(\d{2})PH\d{4,}$/)?.[1]
       || (legacyYear ? String((Number(legacyYear) + 57) % 100).padStart(2, "0") : undefined);
@@ -1215,8 +1224,20 @@
     return true;
   }
 
+  get("calHistoryScope").addEventListener("change", guarded(async () => {
+    const folder = get("calHistoryScope").value;
+    get("calStorageKind").value = folder ? "fiscal" : "general";
+    if (folder) get("calFolder").value = folder;
+    await storageChanged();
+  }));
+
   async function openHistory() {
-    selectedFolder();
+    const scope = get("calHistoryScope");
+    scope.replaceChildren(new Option("สอบเทียบทั่วไป", ""));
+    for (const option of get("calFolder").options) {
+      if (option.value) scope.add(new Option("สอบเทียบประจำปี · " + option.text, option.value));
+    }
+    scope.value = selectedFolder() || "";
     showView("history");
     await refreshFilters();
     await applyFilters();
@@ -1309,7 +1330,10 @@
         if (error.code !== "23505") throw error;
         const { data, error: lookupError } = await supabase.from("mems_calibrations")
           .select("id").eq("id", pending.id).maybeSingle();
-        if (lookupError || !data) throw error;
+        if (lookupError) throw lookupError;
+        if (!data) throw new Error(error.message.includes("annual_tool")
+          ? "เครื่องมือนี้มีผลสอบเทียบในปีงบประมาณนี้แล้ว กรุณาแก้ไขจากประวัติ"
+          : "เลขที่ใบรับรองนี้ถูกใช้แล้ว");
       }
     }
     pending = null;
@@ -1980,6 +2004,7 @@
   get("calForm").addEventListener("submit", guarded(async () => {
     get("calForm").inert = true;
     try {
+      if (!editingRecordId) await ensureCertificateForDate();
       await save();
     } finally {
       get("calForm").inert = false;

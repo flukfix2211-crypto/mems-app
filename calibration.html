@@ -162,7 +162,7 @@
     <select id="device" hidden aria-hidden="true"><option value="general">General Thermometer</option><option value="refrig">Refrig. Thermometer</option><option value="infusion">Infusion Pump</option></select>
     <div class="cal-entry-overview">
       <div class="cal-entry-equipment">
-        <label class="cal-certificate-field">Cal No. · เลขที่ใบรับรอง<input id="calCertificate" required maxlength="80" autocomplete="off" readonly><small>ระบบรันเลขตามรูปแบบ cal1 · CA-5-ปี พ.ศ.-10731-ลำดับ 5 หลัก</small></label>
+        <label class="cal-certificate-field">Cal No. · เลขที่ใบรับรอง<input id="calCertificate" required maxlength="80" autocomplete="off" readonly><small>ระบบรันเลขตามปี ค.ศ. เช่น ทั่วไป 26PH0001 · ประจำปี CAL26-PH0001</small></label>
         <h3>Equipment · เครื่องมือ</h3>
         <dl id="calToolSummary" class="cal-tool-summary"></dl>
       </div>
@@ -211,6 +211,7 @@
   </form>
   <section class="card" id="calHistory" aria-labelledby="calHistoryTitle" hidden>
     <h1 id="calHistoryTitle">ประวัติการสอบเทียบ</h1>
+    <label>ประเภทการสอบเทียบ<select id="calHistoryScope"></select></label>
     <div class="cal-history-workspace">
       <aside class="cal-history-sidebar" aria-labelledby="calHistoryTypesTitle">
         <h2 id="calHistoryTypesTitle">ประเภทเครื่องมือ</h2>
@@ -354,7 +355,7 @@
 <script src="calibration-calculation.js"></script>
 <script src="calibration-autofill.js?v=1"></script>
 <script src="calibration-form.js?v=account-autofill-1"></script>
-<script src="calibration.js?v=20261217-infusion-draft-2"></script>
+<script src="calibration.js?v=20261217-history-1"></script>
 <script src="site-footer.js?v=1.1"></script>
 <script src="mems-controls.js?v=20261117-office-1"></script>
 </body>

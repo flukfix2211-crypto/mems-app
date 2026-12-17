@@ -27,11 +27,33 @@ test('calibration folders separate identities and derive result storage with per
     await assert.rejects(tool(a), /unique/);
     await assert.rejects(tool(), /unique/);
     const measurements = JSON.stringify([{unit:'L/min',budget:[0,0,0,0],rows:[[1,1,null,1,null,1,null,1]]}]);
-    const result = async id => (await db.query(`insert into mems_calibrations(id,tool_id,calibrated_on,certificate_no,operator_name,measurements)
-      values(gen_random_uuid(),$1,'2026-12-08','CERT-01','Tester',$2::jsonb) returning folder_id`, [id, measurements])).rows[0].folder_id;
+    const result = async (id, cert = 'CERT-01') => (await db.query(`insert into mems_calibrations(id,tool_id,calibrated_on,certificate_no,operator_name,measurements)
+      values(gen_random_uuid(),$1,'2026-12-08',$3,'Tester',$2::jsonb) returning folder_id`, [id, measurements, cert])).rows[0].folder_id;
     assert.equal(await result(original), null);
     assert.equal(await result(yearly), a);
     assert.equal((await db.query('select count(*)::int n from mems_calibrations where folder_id=$1',[a])).rows[0].n, 1);
+    await db.exec('reset role');
+    await migration('20261208042932_calibration_ph_certificate_numbers.sql');
+    await migration('20261217180000_annual_calibration.sql');
+    await db.exec('set role authenticated');
+    await tool();
+    const inventory = (folder, code, number) => db.query(`insert into mems_calibration_tools
+      (method,name,department,folder_id,tool_code,inventory_no) values ('flowmeter','Flowmeter','ICU',$1,$2,$3)`,
+      [folder,code,number]);
+    await inventory(null,'FM-01','ABC');
+    await inventory(null,'FM-01','ABC');
+    await inventory(a,'FM-02','ABC');
+    await assert.rejects(inventory(a,'FM-03',' abc '), /unique/);
+    await inventory(b,'FM-03','ABC');
+    await assert.rejects(tool(a), /unique/);
+    const next = async date => (await db.query('select mems_next_annual_calibration_certificate($1) n',[date])).rows[0].n;
+    assert.equal(await next('2026-12-01'),'CAL26-PH0001');
+    assert.equal(await next('2026-12-02'),'CAL26-PH0002');
+    assert.equal(await next('2027-01-01'),'CAL27-PH0001');
+    const other = await tool(a,'FM-04');
+    await assert.rejects(result(other), /ใบรับรอง/);
+    assert.equal(await result(other,'CAL26-PH0001'),a);
+    await assert.rejects(result(other,'CAL26-PH0002'), /unique/);
     await db.exec("set test.allowed='no'");
     assert.equal((await db.query('select * from mems_calibration_folders')).rows.length, 0);
     await assert.rejects(folder(2571), /row-level security/);
