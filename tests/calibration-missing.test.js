@@ -28,7 +28,7 @@ test('certificate tables retain omitted parameters with N/A and literal hyphens 
  const block=source.slice(source.indexOf('      const tables = (record.measurements'),source.indexOf('      for (const { head, rows, xray, grouped } of tables)'));
  for(const method of Object.keys(devices)){
   const record={method,measurements:devices[method].map(f=>({unit:f.unit,rows:[],budget:[0,0,0,0],not_measured:true}))};
-  const ctx={record,devices,workbookLayout:method==='digital-bp',typeNames:{},usesNibpWorkbook:()=>false};
+  const ctx={record,devices,workbookLayout:method==='digital-bp',resultsTableTop:0,finalY:0,typeNames:{},usesNibpWorkbook:()=>false};
   const tables=vm.runInNewContext(block+';tables',ctx);
   assert.equal(tables.length,devices[method].length,method);
   for(const t of tables){assert.equal(t.rows[0][0],'N/A');assert.ok(t.rows[0].slice(1).every(v=>v==='-'));}
