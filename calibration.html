@@ -11,8 +11,8 @@
 <link rel="stylesheet" href="calibration.css?v=20261217-entry-1">
 <link rel="stylesheet" href="site-footer.css?v=20261117-bars-1">
 <link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
-<link rel="stylesheet" href="calibration-discover.css?v=1">
 <link rel="stylesheet" href="calibration-history.css?v=20261217-studio">
+<link rel="stylesheet" href="calibration-discover.css?v=20261217-queue-1">
   <script defer src="mems-seasonal.js?v=6"></script>
   <script defer src="mems-seasonal-preferences.js?v=2"></script>
 </head>
@@ -26,17 +26,47 @@
 <main class="pm-shell">
   <div class="notice" id="status" role="status">กำลังตรวจสิทธิ์ใช้งาน…</div>
   <div id="calWorkspace" hidden>
-  <section id="calStorage" class="card" aria-label="พื้นที่จัดเก็บข้อมูลสอบเทียบ">
-    <div class="fields">
-      <label>ประเภทงานสอบเทียบ<select id="calStorageKind"><option value="general">สอบเทียบทั่วไป</option><option value="fiscal">สอบเทียบประจำปีงบประมาณ</option></select></label>
-      <label id="calFolderLabel" hidden>โฟลเดอร์ปีงบประมาณ<select id="calFolder"></select></label>
+  <div id="calWorkHead">
+    <div class="work-title" data-work="picker">
+      <h1 id="calPickerTitle" tabindex="-1">ลงทะเบียนเครื่องมือ</h1>
+      <div>
+        <button id="calRegisteredOpen" type="button" data-icon="box">ดูทะเบียน</button>
+        <button id="calPickerHistoryButton" type="button" data-icon="history">ประวัติ / PDF</button>
+        <button class="primary" id="calPickerQueueButton" type="button" data-icon="activity">เปิดคิวสอบเทียบ</button>
+      </div>
     </div>
-    <div id="calFolderCreate" hidden>
-      <label>ปีงบประมาณ (พ.ศ.)<input id="calNewFiscalYear" type="number" min="2500" max="2700" step="1" placeholder="เช่น 2570"></label>
-      <button id="calCreateFolder" type="button">+ สร้างโฟลเดอร์ปีงบประมาณ</button>
+    <div class="work-title" data-work="register" hidden>
+      <h1 id="calRegisterTitle" tabindex="-1">ลงทะเบียนเครื่องมือ</h1>
+      <div>
+        <button id="calRegisterBack" type="button" data-icon="left">เลือกประเภทอื่น</button>
+        <button id="calRegisteredFromForm" type="button" data-icon="box">ดูทะเบียน</button>
+      </div>
     </div>
-    <p id="calStorageHint">บันทึกทะเบียนและผลสอบเทียบแยกตามพื้นที่จัดเก็บที่เลือก</p>
-  </section>
+    <div class="work-title" data-work="registered" hidden>
+      <h1 id="calRegisteredTitle" tabindex="-1">รายการที่ลงทะเบียนแล้ว</h1>
+      <button id="calRegisteredBack" class="primary" type="button" data-icon="plus">ลงทะเบียนเครื่องมือ</button>
+    </div>
+    <div class="work-title" data-work="queue" hidden>
+      <h1 id="calQueueTitle" tabindex="-1">คิวสอบเทียบ</h1>
+      <button id="calQueueRegister" class="primary" type="button" data-icon="plus">ลงทะเบียนเครื่องมือ</button>
+    </div>
+    <section id="calStorage" aria-label="พื้นที่จัดเก็บข้อมูลสอบเทียบ">
+      <select id="calStorageKind" hidden aria-label="ประเภทงานสอบเทียบ"><option value="general">สอบเทียบทั่วไป</option><option value="fiscal">สอบเทียบประจำปีงบประมาณ</option></select>
+      <div class="work-scopes" role="group" aria-label="ประเภทงานสอบเทียบ">
+        <button data-storage="general" aria-pressed="true" type="button" data-icon="clip">สอบเทียบทั่วไป</button>
+        <button data-storage="fiscal" aria-pressed="false" type="button" data-icon="calendar">สอบเทียบประจำปี</button>
+      </div>
+      <label id="calFolderLabel" hidden><select id="calFolder" aria-label="โฟลเดอร์ปีงบประมาณ"></select></label>
+      <details id="calFolderCreate" hidden>
+        <summary>สร้างปีงบประมาณ</summary>
+        <div>
+          <label>ปีงบประมาณ (พ.ศ.)<input id="calNewFiscalYear" type="number" min="2500" max="2700" step="1" placeholder="เช่น 2570"></label>
+          <button id="calCreateFolder" type="button" class="primary">สร้างโฟลเดอร์</button>
+        </div>
+      </details>
+      <p id="calStorageHint" role="status">ลงทะเบียน ID และเลขครุภัณฑ์ซ้ำได้</p>
+    </section>
+  </div>
   <button id="calShade" type="button" aria-label="ปิดเมนู"></button>
   <nav id="calNav" aria-label="MEMs Cal">
     <a href="index.html" aria-label="กลับหน้าหลัก MEMs"><div class="brand"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#3459ed"/><path d="M6 21h7l4-11 6 20 4-13 2 4h5" stroke="white" stroke-width="3" stroke-linejoin="round" fill="none" stroke-linecap="round"/></svg><span>MEMs <b>Cal</b></span></div></a>
@@ -66,99 +96,86 @@
   </dialog>
 
   <section id="calPicker" class="cal-picker" aria-labelledby="calPickerTitle">
-    <div class="cal-picker-heading">
-      <div class="cal-picker-intro">
-        <span class="pill">งานสอบเทียบ</span>
-        <h1 id="calPickerTitle" tabindex="-1">ลงทะเบียนเครื่องมือ</h1>
-        <p>เลือกประเภทเครื่องมือเพื่อเริ่มลงทะเบียน หรือไปต่อที่คิวสอบเทียบและประวัติ</p>
-      </div>
-      <div class="cal-picker-actions" aria-label="ทางลัด">
-        <button id="calRegisteredOpen" type="button">รายการที่ลงทะเบียนแล้ว</button>
-        <button id="calPickerQueueButton" type="button">เปิดคิวสอบเทียบ</button>
-        <button id="calPickerHistoryButton" type="button">ค้นประวัติ / PDF</button>
-      </div>
-    </div>
     <section class="cal-dashboard-stats" aria-label="ภาพรวมงานสอบเทียบ" aria-live="polite">
       <article class="cal-dashboard-stat">
-        <span class="cal-dashboard-stat-label">เครื่องในทะเบียน</span>
-        <strong id="calMetricTools" class="cal-dashboard-stat-value">กำลังโหลด…</strong>
+        <span class="cal-dashboard-stat-label" data-icon="box">เครื่องในทะเบียน</span>
+        <strong id="calMetricTools" class="cal-dashboard-stat-value">—</strong>
         <span class="cal-dashboard-stat-note">เครื่องมือที่พร้อมสอบเทียบ</span>
       </article>
       <article class="cal-dashboard-stat">
-        <span class="cal-dashboard-stat-label">ประวัติใบรับรอง</span>
-        <strong id="calMetricRecords" class="cal-dashboard-stat-value">กำลังโหลด…</strong>
+        <span class="cal-dashboard-stat-label" data-icon="file">ประวัติใบรับรอง</span>
+        <strong id="calMetricRecords" class="cal-dashboard-stat-value">—</strong>
         <span class="cal-dashboard-stat-note">เปิดดูรายละเอียดและพิมพ์ PDF ได้</span>
       </article>
       <article class="cal-dashboard-stat">
-        <span class="cal-dashboard-stat-label">สอบเทียบเดือนนี้</span>
-        <strong id="calMetricMonth" class="cal-dashboard-stat-value">กำลังโหลด…</strong>
+        <span class="cal-dashboard-stat-label" data-icon="calendar">สอบเทียบเดือนนี้</span>
+        <strong id="calMetricMonth" class="cal-dashboard-stat-value">—</strong>
         <span id="calMetricMonthLabel" class="cal-dashboard-stat-note">รายการที่บันทึกในเดือนปัจจุบัน</span>
       </article>
     </section>
-    <h2 class="cal-step-heading"><span>01</span> เลือกประเภทเครื่องมือที่จะลงทะเบียน</h2>
-    <div class="cal-type-grid">
-      <button class="cal-type" type="button" data-cal-method="general">
-        <span class="cal-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 14.8V5a3 3 0 0 1 6 0v9.8a5 5 0 1 1-6 0ZM12 8v9"/><circle cx="12" cy="18" r="1"/></svg></span>
-        <span><strong>เทอร์โมมิเตอร์ทั่วไป</strong><small>General Thermometer · อุณหภูมิ</small></span>
-        <span class="cal-type-arrow" aria-hidden="true">→</span>
-      </button>
-      <button class="cal-type" type="button" data-cal-method="refrig">
-        <span class="cal-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M3.3 17 20.7 7M9 4l3 3 3-3M9 20l3-3 3 3"/></svg></span>
-        <span><strong>เทอร์โมมิเตอร์ตู้เย็น</strong><small>Refrig. Thermometer · อุณหภูมิ</small></span>
-        <span class="cal-type-arrow" aria-hidden="true">→</span>
-      </button>
-      <button class="cal-type" type="button" data-cal-method="infusion">
-        <span class="cal-type-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="15" rx="3"/><path d="M8 7h8v4H8zM9 14h.01M15 14h.01M12 18v4"/></svg></span>
-        <span><strong>เครื่องควบคุมการให้สารละลาย</strong><small>Infusion Pump · อัตราการไหลและปริมาตร</small></span>
-        <span class="cal-type-arrow" aria-hidden="true">→</span>
-      </button>
+    <div class="work-panel">
+      <div class="type-toolbar">
+        <h2>เลือกประเภทเครื่องมือ <span id="calTypeCount" aria-live="polite"></span></h2>
+        <label class="work-search" data-icon="search"><input id="calTypeSearch" type="search" aria-label="ค้นหาประเภทเครื่องมือ" placeholder="ค้นหาชื่อไทยหรืออังกฤษ เช่น Pump"></label>
+        <select id="calTypeGroup" aria-label="หมวดเครื่องมือ"><option value="">ทุกหมวด</option></select>
+      </div>
+      <div id="calExtraTypes"></div>
+      <div id="calNoTypes" hidden>ไม่พบประเภทเครื่องมือ <button type="button" id="calTypeClear">ล้างตัวกรอง</button></div>
     </div>
-    <div id="calExtraTypes"></div>
     <details class="card cal-catalogue">
       <summary>ประเภทอื่นจาก cal1 <span id="calCatalogueCount"></span></summary>
       <p>ประเภทและสูตรที่ถอดจากตาราง Gain และคิวรี Print Cert ใน Access เดิม โดยเลือกจากการ์ดด้านบนเพื่อเปิดฟอร์มสอบเทียบ</p>
       <ul id="calCatalogueNames"></ul>
     </details>
   </section>
-  <form id="calRegister" class="card" hidden>
-    <button id="calRegisterBack" class="cal-back" type="button">← กลับไปเลือกประเภท</button>
-    <h1 id="calRegisterTitle" tabindex="-1"></h1>
-    <p>กรอกรายละเอียดเพื่อเพิ่มเครื่องในทะเบียนสอบเทียบ</p>
-    <div class="fields">
-      <label>ชื่อเครื่องมือ<input name="name" id="calRegisterName" readonly required maxlength="160"></label>
-      <div>
-        <label>หน่วยงาน<select name="department" id="calRegisterDepartment" required></select></label>
-        <button id="calDepartmentOpen" type="button" aria-haspopup="dialog">+ เพิ่มหน่วยงาน</button>
-      </div>
-      <label>ID เครื่องมือ<input id="calRegisterCode" name="tool_code" required maxlength="100" autocomplete="off" aria-describedby="calDuplicateNotice"></label>
-      <label>เลขครุภัณฑ์<input name="inventory_no" maxlength="100" autocomplete="off"></label>
-      <label>ยี่ห้อ<input name="manufacturer" maxlength="100"></label>
-      <label>รุ่น<input name="model" maxlength="100"></label>
-      <label>S/N<input name="serial_number" maxlength="100"></label>
+  <form id="calRegister" class="work-panel" aria-labelledby="calRegisterTitle" hidden>
+    <div class="reg-machine">
+      <span id="calRegisterArt" aria-hidden="true"></span>
+      <label>ประเภทเครื่องมือ<input name="name" id="calRegisterName" readonly required maxlength="160"></label>
     </div>
-    <p id="calDuplicateNotice" class="notice" role="status" hidden></p>
-    <div class="cal-buttons"><button id="calRegisterSave" class="primary" type="submit">บันทึกทะเบียนเครื่องมือ</button><button id="calRegisteredFromForm" type="button">รายการที่ลงทะเบียนแล้ว</button></div>
+    <div class="reg-block">
+      <h2>ข้อมูลทะเบียน</h2>
+      <div class="reg-fields">
+        <label>ID เครื่องมือ <b>*</b><input id="calRegisterCode" name="tool_code" required maxlength="100" autocomplete="off" aria-describedby="calDuplicateNotice" placeholder="ระบุ ID เครื่องมือ"></label>
+        <label>เลขครุภัณฑ์<input name="inventory_no" id="calInventory" maxlength="100" autocomplete="off" placeholder="ระบุเลขครุภัณฑ์ (ถ้ามี)" aria-describedby="calDuplicateNotice"></label>
+        <div class="reg-department">
+          <label>หน่วยงาน <b>*</b><select name="department" id="calRegisterDepartment" required></select></label>
+          <button id="calDepartmentOpen" type="button" aria-haspopup="dialog" data-icon="plus">เพิ่มหน่วยงาน</button>
+        </div>
+      </div>
+      <p id="calDuplicateNotice" class="notice" role="status" hidden></p>
+    </div>
+    <div class="reg-block">
+      <h2>รายละเอียดเครื่องมือ <small>ไม่บังคับ</small></h2>
+      <div class="reg-fields">
+        <label>ยี่ห้อ<input name="manufacturer" maxlength="100" placeholder="ระบุยี่ห้อ"></label>
+        <label>รุ่น<input name="model" maxlength="100" placeholder="ระบุรุ่น"></label>
+        <label>หมายเลขเครื่อง (S/N)<input name="serial_number" maxlength="100" placeholder="ระบุ Serial Number"></label>
+      </div>
+    </div>
+    <div class="work-actions"><span><b>*</b> ข้อมูลที่ต้องกรอก</span>
+      <button id="calOpenQueueFromRegister" type="button">เปิดคิวสอบเทียบ</button>
+      <button id="calRegisterSave" class="primary" type="submit" data-icon="clip">บันทึกทะเบียนเครื่องมือ</button>
+    </div>
   </form>
-  <section id="calRegistered" class="card" hidden aria-labelledby="calRegisteredTitle">
-    <button id="calRegisteredBack" class="cal-back" type="button">← กลับไปเลือกประเภท</button>
-    <h1 id="calRegisteredTitle" tabindex="-1">รายการที่ลงทะเบียนแล้ว</h1>
-    <label>ค้นหาจาก ID ชื่อเครื่อง หรือหน่วยงาน<input id="calRegisteredSearch" type="search" maxlength="100"></label>
-    <p id="calRegisteredCount" role="status"></p>
+  <section id="calRegistered" class="work-panel" hidden aria-labelledby="calRegisteredTitle">
+    <div class="work-toolbar">
+      <label class="work-search" data-icon="search"><input id="calRegisteredSearch" type="search" maxlength="100" aria-label="ค้นหาทะเบียน" placeholder="ค้นหา ID, เลขครุภัณฑ์, S/N หรือหน่วยงาน"></label>
+      <p id="calRegisteredCount" role="status"></p>
+    </div>
     <div id="calRegisteredList"></div>
-    <div class="cal-buttons"><button id="calRegisteredPrev" type="button" disabled>← ก่อนหน้า</button><button id="calRegisteredNext" type="button" disabled>ถัดไป →</button></div>
+    <div class="work-actions"><button id="calRegisteredPrev" type="button" disabled>ก่อนหน้า</button><button id="calRegisteredNext" type="button" disabled>ถัดไป</button></div>
   </section>
-  <section id="calQueue" class="card" hidden>
-    <button id="calQueueRegister" type="button" data-icon="plus">ลงทะเบียนเครื่องมือ</button>
-    <h1 id="calQueueTitle" tabindex="-1">คิวสอบเทียบเครื่องมือ</h1>
-    <p>ค้นหาเครื่องจากทะเบียน เปิดดูข้อมูล แล้วเริ่มบันทึกผลสอบเทียบ</p>
-    <form id="calQueueFilters" class="fields">
-      <label>ค้นหาเครื่องมือ<input id="calQueueSearch" type="search" maxlength="100" placeholder="ชื่อเครื่อง, ID หรือเลขครุภัณฑ์"></label>
-      <label>หน่วยงาน<select id="calQueueDepartment"></select></label>
-      <label>ประเภทเครื่องมือ<select id="calQueueType"></select></label>
-      <label>จัดกลุ่มรายการ<select id="calQueueGroup"><option value="department">ตามหน่วยงาน</option><option value="method">ตามประเภทเครื่องมือ</option></select></label>
+  <section id="calQueue" class="work-panel" aria-labelledby="calQueueTitle" hidden>
+    <form id="calQueueFilters">
+      <label class="work-search" data-icon="search"><input id="calQueueSearch" type="search" maxlength="100" aria-label="ค้นหาเครื่องมือ" placeholder="ชื่อเครื่อง, ID, เลขครุภัณฑ์ หรือ S/N"></label>
+      <select id="calQueueDepartment" aria-label="หน่วยงาน"></select>
+      <select id="calQueueType" aria-label="ประเภทเครื่องมือ"></select>
+      <select id="calQueueGroup" aria-label="จัดกลุ่มรายการ"><option value="department">จัดกลุ่มตามหน่วยงาน</option><option value="method">จัดกลุ่มตามประเภท</option></select>
     </form>
     <div class="cal-discover-toolbar">
       <p id="calQueueCount" aria-live="polite"></p>
+      <label class="queue-drafts"><input id="calQueueDrafts" type="checkbox" form="calQueueFilters"> มีแบบร่างเท่านั้น</label>
       <button id="calQueueClear" type="button" hidden>ล้างตัวกรอง</button>
       <div class="cal-discover-toggle" role="group" aria-label="มุมมองคิวสอบเทียบ">
         <button type="button" data-cal-queue-view="cards" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg> การ์ด</button>
@@ -166,11 +183,11 @@
       </div>
     </div>
     <div id="calQueueList" data-view="cards"></div>
-    <div class="cal-buttons"><button id="calQueuePrev" type="button">← ก่อนหน้า</button><button id="calQueueNext" type="button">ถัดไป →</button></div>
+    <div class="work-actions"><button id="calQueuePrev" type="button">ก่อนหน้า</button><button id="calQueueNext" type="button">ถัดไป</button></div>
   </section>
   <dialog id="calQueuePreview" class="cal-signer-dialog cal-discover-preview" aria-labelledby="calQueuePreviewTitle">
     <div class="section-head">
-      <div><span class="pill">ข้อมูลจากทะเบียนสอบเทียบ</span><h2 id="calQueuePreviewTitle"></h2></div>
+      <div><span class="studio-badge" id="calPreviewScope"></span><h2 id="calQueuePreviewTitle"></h2></div>
       <form method="dialog"><button type="submit" autofocus>ปิด</button></form>
     </div>
     <dl id="calQueuePreviewDetails"></dl>
@@ -397,8 +414,8 @@
 <script src="calibration-calculation.js"></script>
 <script src="calibration-autofill.js?v=1"></script>
 <script src="calibration-form.js?v=form69-1"></script>
-<script src="calibration-studio.js?v=20261217-entry-1"></script>
-<script src="calibration.js?v=20261217-entry-1"></script>
+<script src="calibration-studio.js?v=20261217-queue-1"></script>
+<script src="calibration.js?v=20261217-queue-1"></script>
 <script src="site-footer.js?v=1.1"></script>
 <script src="mems-controls.js?v=20261117-office-1"></script>
 </body>

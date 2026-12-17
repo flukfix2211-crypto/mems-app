@@ -15,7 +15,21 @@ const rows = ["Infusion Pump", "Defibrillator", "Digital Blood Pressure", "Syrin
   try {
     const page = await browser.newPage({viewport:{width:1440,height:900}});
     page.setDefaultTimeout(4500);
-    const errors = [], queries = [];
+    const errors = [], queries = [], registrations = [];
+    const tools = rows.map((r,i) => ({...r.asset_snapshot,id:r.id,folder_id:"a",department:i===3?"ER":"ICU",
+      method:["infusion","defibrillator","digital-bp","syringe"][i],serial_number:"SN-00"+i,
+      inventory_no:"INV-"+i,created_at:"2026-12-17T03:30:00Z"}));
+    async function checkLayout(view) {
+      for (const width of [1440,1100,910,390,320]) {
+        await page.setViewportSize({width,height:900});
+        await page.evaluate(()=>window.scrollTo(0,0));
+        if (process.env.CAL_SCREEN_DIR && [1440,390].includes(width)) {
+          await page.screenshot({path:path.join(process.env.CAL_SCREEN_DIR,view+"-"+width+".png")});
+        }
+        assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth), view+" overflow at "+width);
+      }
+      await page.setViewportSize({width:390,height:900});
+    }
     page.on("pageerror", e => errors.push(e.message));
     await page.route("**/*", async route => {
       const req = route.request(), url = new URL(req.url()), q = url.searchParams;
@@ -24,6 +38,10 @@ const rows = ["Infusion Pump", "Defibrillator", "Digital Blood Pressure", "Syrin
         let data = [];
         if (table === "mems_calibration_filter_options") data = {departments:["ICU","ER"],equipment_types:["Infusion Pump","Defibrillator"]};
         if (table === "mems_calibration_folders") data = [{id:"a",fiscal_year:2570},{id:"b",fiscal_year:2569}];
+        if (table === "mems_calibration_tools") {
+          if (req.method()==="POST") registrations.push(req.postDataJSON());
+          else data = tools.filter(t=>q.get("folder_id")==="eq."+t.folder_id);
+        }
         if (table === "mems_calibrations") {
           queries.push(q);
           const scope = q.get("folder_id");
@@ -74,10 +92,64 @@ const rows = ["Infusion Pump", "Defibrillator", "Digital Blood Pressure", "Syrin
     await page.locator("#calQueue").waitFor();
     assert.equal(await page.inputValue("#calFolder"),"a");
     assert.equal(await page.inputValue("#calStorageKind"),"fiscal");
+    await page.locator("#calQueueList [data-tool-id]").nth(3).waitFor();
+    await checkLayout("queue");
+    await page.selectOption("#calFolder","");
+    await page.locator("#calQueueCount").filter({hasText:"กรุณาเลือกปีงบประมาณ"}).waitFor();
+    await page.selectOption("#calFolder","b");
+    await page.locator("#calQueueList .queue-empty").waitFor();
+    await page.selectOption("#calFolder","a");
+    await page.locator("#calQueueList [data-tool-id]").nth(3).waitFor();
+    await page.click('[data-cal-queue-view="list"]');
+    await page.selectOption("#calQueueGroup","method");
+    await page.fill("#calQueueSearch","SN-002");
+    assert.equal(await page.locator("#calQueueList [data-tool-id]").count(),1);
+    await page.click("#calQueueClear");
+    await page.check("#calQueueDrafts");
+    assert.equal(await page.locator("#calQueueList [data-tool-id]").count(),0);
+    await page.click("#calQueueClear");
+    await checkLayout("list");
     await page.click("#calQueueRegister");
     await page.locator("#calPicker").waitFor();
+    await checkLayout("picker");
+    assert.equal(await page.locator("[data-cal-method]").count(),58);
+    await page.fill("#calTypeSearch","เครื่องควบคุมการให้");
+    assert.equal(await page.locator("[data-cal-method]:visible").count(),1);
+    await page.fill("#calTypeSearch","Infusion");
     await page.click('[data-cal-method="infusion"]');
     await page.locator("#calRegister").waitFor();
+    await checkLayout("register");
+    await page.selectOption("#calRegisterDepartment",{index:1});
+    await page.fill("#calRegisterCode","123450");
+    await page.click("#calRegisterSave");
+    await page.locator("#calDuplicateNotice").filter({hasText:"ID 123450"}).waitFor();
+    await page.fill("#calRegisterCode","A-7");
+    await page.fill("#calInventory","INV-0");
+    await page.click("#calRegisterSave");
+    await page.locator("#calDuplicateNotice").filter({hasText:"เลขครุภัณฑ์ INV-0"}).waitFor();
+    assert.equal(registrations.length,0);
+    await page.click('[data-storage="general"]');
+    await page.fill("#calRegisterCode","123450");
+    await page.click("#calRegisterSave");
+    await page.waitForFunction(()=>document.querySelector("#calRegisterCode").value==="");
+    assert.equal(registrations.length,1);
+    assert.equal(registrations[0].folder_id,null);
+    assert.equal(registrations[0].inventory_no,"INV-0");
+    await page.click('[data-storage="fiscal"]');
+    await page.fill("#calRegisterCode","A-7");
+    await page.fill("#calInventory","INV-7");
+    await page.selectOption("#calRegisterDepartment",{index:1});
+    await page.click("#calRegisterSave");
+    await page.waitForFunction(()=>document.querySelector("#calRegisterCode").value==="");
+    assert.equal(registrations.length,2);
+    assert.equal(registrations[1].folder_id,"a");
+    assert.equal(registrations[1].method,"infusion");
+    await page.click("#calRegisteredFromForm");
+    await page.locator("#calRegisteredList .cal-queue-row").nth(3).waitFor();
+    await page.fill("#calRegisteredSearch","SN-002");
+    assert.equal(await page.locator("#calRegisteredList .cal-queue-row").count(),1);
+    await page.click("#calRegisteredBack");
+    await page.click('[data-cal-method="infusion"]');
     await page.click("#calRegisterBack");
     await page.click("#calPickerHistoryButton");
     await page.locator("#calHistory").waitFor();
