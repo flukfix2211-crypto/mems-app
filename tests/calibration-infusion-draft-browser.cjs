@@ -42,7 +42,6 @@ const fakeDb = `
   const memsIsAdmin = () => false, memsIsSuperAdmin = () => false;
   const memsStaffName = () => 'Tester';
   const memsSelectStaffName = (element, name) => { element.value = name; };
-  const memsWithSaveFeedback = action => action();
 `;
 
 (async () => {
@@ -53,6 +52,8 @@ const fakeDb = `
     const page = await browser.newPage();
     page.setDefaultTimeout(5000);
     const errors = [];
+    // Models kiosk browsers that predate structuredClone.
+    await page.addInitScript(() => { window.structuredClone = undefined; });
     page.on('pageerror', error => errors.push(error.message));
     page.on('dialog', dialog => dialog.dismiss());
     await page.route('**/*', async route => {
@@ -62,7 +63,7 @@ const fakeDb = `
       if (name === 'supabase-client.js') {
         return route.fulfill({ contentType: 'text/javascript', body: fakeDb });
       }
-      if (['vendor/supabase.js', 'auth.js', 'mems-save-feedback.js', 'site-footer.js', 'mems-controls.js'].includes(name)) {
+      if (['vendor/supabase.js', 'auth.js', 'site-footer.js', 'mems-controls.js'].includes(name)) {
         return route.fulfill({ contentType: 'text/javascript', body: '' });
       }
       const file = path.resolve(root, name);
@@ -90,10 +91,14 @@ const fakeDb = `
     assert.equal(await hasWrites(), 0);
     await page.evaluate(() => { window.originalSetItem = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error('quota'); }; });
     await draft.click();
-    assert.match(await msg.innerText(), /บันทึกแบบร่างไม่ได้/);
+    await page.getByText('กำลังบันทึก…', { exact: true }).waitFor();
+    await msg.filter({ hasText: 'บันทึกแบบร่างไม่ได้' }).waitFor();
+    assert.equal(await field(2).inputValue(), '0');
     await page.evaluate(() => { Storage.prototype.setItem = window.originalSetItem; });
     await draft.click();
-    assert.match(await msg.innerText(), /บันทึกแบบร่างแล้ว/);
+    await page.getByText('กำลังบันทึก…', { exact: true }).waitFor();
+    assert.equal(await draft.isDisabled(), true);
+    await msg.filter({ hasText: 'บันทึกแบบร่างแล้ว' }).waitFor();
     assert.equal(await field(4).inputValue(), '');
     assert.equal(await hasWrites(), 0);
 
@@ -130,7 +135,7 @@ const fakeDb = `
     await page.locator('#calHistory').waitFor({ state: 'visible' });
     assert.equal(await page.evaluate(() => localStorage.length), 0);
     assert.deepEqual(errors, []);
-    console.log('Infusion draft: valid final result only, incomplete save, quota error, reload, account/tool isolation, other method, cleanup.');
+    console.log('Infusion draft: mascot feedback, kiosk compatibility, valid final result only, incomplete save, quota error, reload, account/tool isolation, other method, cleanup.');
   } finally {
     await browser.close();
   }
