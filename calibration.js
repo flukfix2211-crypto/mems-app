@@ -14,10 +14,14 @@
     return "mems.calibration.infusion-draft.v1:" + JSON.stringify([draftAccountId, tool.id]);
   }
 
+  // The measurement state contains only strings, booleans and arrays.
+  // Copy it without relying on structuredClone in older kiosk browsers.
+  const copyMeasurementState = state => JSON.parse(JSON.stringify(state));
+
   function snapshotCalibrationForm() {
     return {
       fields: draftFields.map(id => get(id).value),
-      measurements: structuredClone(rowsByDevice.get(device.value))
+      measurements: copyMeasurementState(rowsByDevice.get(device.value))
     };
   }
 
@@ -50,19 +54,41 @@
     }
   }
 
-  function saveInfusionDraft() {
-    const key = infusionDraftKey(activeTool);
-    if (!key || editingRecordId) return;
-    const snapshot = snapshotCalibrationForm();
+  async function saveInfusionDraft() {
+    const tool = activeTool;
+    const key = infusionDraftKey(tool);
+    const button = get("calSaveDraft");
     const message = get("calDraftStatus");
-    try {
-      localStorage.setItem(key, JSON.stringify(snapshot));
-    } catch {
-      message.textContent = "บันทึกแบบร่างไม่ได้ · เบราว์เซอร์ไม่อนุญาตหรือพื้นที่เต็ม กรุณาอย่าปิดหน้านี้";
+    const say = text => { message.textContent = text; notify(text); };
+    if (!key || editingRecordId) {
+      say("บันทึกแบบร่างไม่ได้ · กรุณาเปิดแบบบันทึกเครื่อง Infusion Pump จากคิวสอบเทียบ");
       return;
     }
-    metadataDrafts.set(activeTool.id, snapshot);
-    message.textContent = "บันทึกแบบร่างแล้ว · เลือกเครื่องเดิมจากคิวสอบเทียบเพื่อกรอกต่อ ยังไม่ใช่ผลสอบเทียบ";
+    const form = get("calForm");
+    button.textContent = "กำลังบันทึกแบบร่าง…";
+    say(button.textContent);
+    form.inert = true;
+    try {
+      const storeDraft = () => {
+        const serialized = JSON.stringify(snapshotCalibrationForm());
+        localStorage.setItem(key, serialized);
+        if (localStorage.getItem(key) !== serialized) throw new Error("Draft storage readback failed");
+        const restored = readInfusionDraft(tool);
+        if (!restored) throw new Error("Saved draft cannot be reopened");
+        return restored;
+      };
+      const restored = typeof memsWithSaveFeedback === "function"
+        ? await memsWithSaveFeedback(storeDraft) : storeDraft();
+      if (activeTool !== tool) return;
+      metadataDrafts.set(tool.id, restored);
+      say("บันทึกแบบร่างแล้ว · เลือกเครื่องเดิมจากคิวสอบเทียบในเบราว์เซอร์นี้เพื่อกรอกต่อ");
+    } catch (error) {
+      console.warn("บันทึกแบบร่าง Infusion Pump ไม่สำเร็จ", error);
+      if (activeTool === tool) say("บันทึกแบบร่างไม่ได้ · ยังเก็บค่าที่กรอกไว้บนหน้าจอนี้ กรุณาอย่าเพิ่งปิดหรือรีเฟรช");
+    } finally {
+      form.inert = false;
+      button.textContent = "บันทึกแบบร่าง";
+    }
   }
   const today = () => new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Bangkok" }).format(new Date());
   let tools = [];
@@ -1111,7 +1137,7 @@
       memsSelectStaffName(operatorSelect, fields[2]);
       draftFields.forEach((id, index) => { get(id).value = fields[index]; });
       device.value = tool.method;
-      rowsByDevice.set(tool.method, draft?.measurements ? structuredClone(draft.measurements) : stateFor());
+      rowsByDevice.set(tool.method, draft?.measurements ? copyMeasurementState(draft.measurements) : stateFor());
       render();
     }
     editingRecordId = record?.id || null;
