@@ -174,3 +174,21 @@
   #calCount{flex-basis:100%}
 }
 @media print{.studio-head,#calNav,#calShade{display:none}}
+
+#calHistory .studio-progress {
+  display:table; max-width:100%; border-radius:6px; padding:2px 6px;
+  color:#854611; background:#fff2df; font-weight:600; font-size:.76rem;
+  white-space:normal; overflow-wrap:anywhere;
+}
+#calHistory .studio-progress.complete {color:#076f51;background:#ecf8f1}
+#calList td:nth-child(5) .studio-progress {margin-block-start:3px}
+.cal-history-drafts {border-top:1px solid var(--line);padding:14px clamp(10px,2vw,22px);background:#fffaf1}
+.cal-history-drafts :is(h2,p,ul) {margin:0 0 5px}
+.cal-history-drafts p {color:var(--muted);font-size:.83rem}
+.cal-history-drafts ul {list-style:none;padding:0;display:grid;gap:6px}
+.cal-history-drafts li {display:flex;align-items:center;flex-wrap:wrap;gap:5px 10px;font-size:.86rem;overflow-wrap:anywhere}
+.cal-history-drafts li strong {flex:1 0 min(100%,220px)}
+.cal-history-drafts li button {min-height:34px}
+@media screen and (max-width:880px){
+  #calList td:nth-child(5) .studio-progress {margin-inline-start:auto}
+}

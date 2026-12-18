@@ -1064,16 +1064,100 @@
     return query;
   }
 
+  function historyDraftIds() {
+    if (!draftAccountId) return [];
+    const prefix = "mems.calibration.infusion-draft.v1:";
+    const ids = new Set();
+    try {
+      for (let index = 0; index < localStorage.length; index++) {
+        const key = localStorage.key(index);
+        if (!key?.startsWith(prefix)) continue;
+        try {
+          const [account, id] = JSON.parse(key.slice(prefix.length));
+          if (account === draftAccountId && typeof id === "string" && id) ids.add(id);
+        } catch { /* Ignore malformed keys. */ }
+      }
+    } catch { /* Browser storage may be unavailable. */ }
+    return [...ids];
+  }
+
+  async function showHistoryDrafts(request, criteria) {
+    const ids = historyDraftIds();
+    if (!ids.length) return;
+    const search = memsCreateEquipmentSearch(criteria.search);
+    const drafts = [];
+    for (let offset = 0; offset < ids.length; offset += 60) {
+      const batch = ids.slice(offset, offset + 60);
+      const registry = await fetchAllPages(() => supabase.from("mems_calibration_tools")
+        .select("id,folder_id,method,name,department,tool_code,inventory_no,manufacturer,model,serial_number")
+        .in("id", batch).eq("method", "infusion").order("id"));
+      if (request !== historyRequest) return;
+      const matching = registry.flatMap(tool => {
+        if (!batch.includes(tool.id)) return [];
+        const draft = readInfusionDraft(tool);
+        const type = typeNames[tool.method];
+        if (!draft || (criteria.scope === "general" && tool.folder_id)
+            || (criteria.scope === "annual" && (!tool.folder_id || (criteria.folder && tool.folder_id !== criteria.folder)))
+            || (criteria.department && tool.department !== criteria.department)
+            || (criteria.equipmentType && type !== criteria.equipmentType)) return [];
+        const [certificate, date] = draft.fields;
+        if ((criteria.from && (!date || date < criteria.from)) || (criteria.until && (!date || date > criteria.until))
+            || !search.matches({equipment:type, identifiers:[tool.tool_code,tool.inventory_no,tool.serial_number,certificate],
+              text:[tool.name,tool.department,tool.manufacturer,tool.model]})) return [];
+        return [{tool,type,certificate,date}];
+      });
+      if (!matching.length) continue;
+      // A final save can succeed even if clearing local storage fails. Do not
+      // display that stale browser draft as a second, unfinished copy.
+      const issued = await fetchAllPages(() => supabase.from("mems_calibrations")
+        .select("tool_id,certificate_no").in("tool_id", matching.map(item => item.tool.id)).order("id"));
+      if (request !== historyRequest) return;
+      const finalKeys = new Set(issued.map(item => JSON.stringify([item.tool_id,item.certificate_no])));
+      drafts.push(...matching.filter(item => !finalKeys.has(JSON.stringify([item.tool.id,item.certificate]))));
+    }
+    if (request !== historyRequest || get("calHistory").hidden || !drafts.length) return;
+    drafts.sort((left,right) => (criteria.ascending ? 1 : -1) * left.date.localeCompare(right.date));
+    get("calHistoryDraftList").replaceChildren(...drafts.map(({tool,type,certificate}) => {
+      const row = document.createElement("li");
+      const label = document.createElement("strong");
+      label.textContent = [type,"ID " + tool.tool_code,tool.department,certificate && "เลขร่าง " + certificate].filter(Boolean).join(" · ");
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "กรอกแบบร่างต่อ";
+      button.addEventListener("click", guarded(async () => {
+        if (!readInfusionDraft(tool)) throw new Error("ไม่พบแบบร่างในเบราว์เซอร์นี้ กรุณาเปิดประวัติใหม่");
+        const kind = tool.folder_id ? "fiscal" : "general";
+        if (get("calStorageKind").value !== kind || (tool.folder_id && get("calFolder").value !== tool.folder_id)) {
+          if (activeTool && !editingRecordId) metadataDrafts.set(activeTool.id,snapshotCalibrationForm());
+          get("calStorageKind").value = kind;
+          get("calFolder").value = tool.folder_id || "";
+          await storageChanged();
+        }
+        await openForm(tool);
+      }, button));
+      row.append(label,CalStudio.progressBadge(false),button);
+      return row;
+    }));
+    get("calHistoryDrafts").hidden = false;
+  }
+
   async function loadHistory() {
     const request = ++historyRequest;
+    const criteria = filters;
+    get("calHistoryDrafts").hidden = true;
+    get("calHistoryDraftList").replaceChildren();
     get("calPrev").disabled = true;
     get("calNext").disabled = true;
     get("calPrintFiltered").disabled = true;
     get("calList").replaceChildren();
     historyRows = [];
     get("calCount").textContent = "กำลังโหลดรายการ…";
+    const drafts = showHistoryDrafts(request, criteria).catch(error => {
+      if (request === historyRequest && !get("calHistory").hidden) notify("โหลดแบบร่างในเบราว์เซอร์ไม่สำเร็จ");
+      console.warn("โหลดแบบร่างในประวัติไม่สำเร็จ", error);
+    });
     const { data, count: total, error } = await historyQuery(
-      "id,folder_id,calibrated_on,certificate_no,department,equipment_type,asset_snapshot", { count: "exact" }, filters
+      "id,folder_id,calibrated_on,certificate_no,department,equipment_type,asset_snapshot,method,measurements", { count: "exact" }, criteria
     ).range(page * pageSize, (page + 1) * pageSize - 1);
     if (request !== historyRequest) return;
     if (error) {
@@ -1085,10 +1169,11 @@
     historyRows = data;
     get("calCount").textContent = count ? "หน้า " + (page + 1) + " · " + count + " รายการ" : "ไม่พบรายการสอบเทียบ";
     get("calList").replaceChildren(...data.map(row => CalStudio.renderRow(row,
-      dateLabel(row.calibrated_on), trashButton("record", row.id, row.certificate_no))));
+      dateLabel(row.calibrated_on), trashButton("record", row.id, row.certificate_no), calibrationProgress(row))));
     get("calPrev").disabled = page === 0;
     get("calNext").disabled = (page + 1) * pageSize >= count;
     get("calPrintFiltered").disabled = !count;
+    await drafts;
   }
 
   async function editHistoryRecord(id) {
@@ -1451,6 +1536,7 @@
       ++historyRequest;
       get("calPrev").disabled = get("calNext").disabled = true;
       get("calList").replaceChildren();
+      get("calHistoryDrafts").hidden = true;
       get("calCount").textContent = "กรุณาตรวจช่วงวันที่";
       get("calPrintFiltered").disabled = true;
       throw new Error("วันที่เริ่มต้นต้องไม่เกินวันที่สิ้นสุด");
