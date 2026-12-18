@@ -14,17 +14,24 @@ const fakeDb = `
   const MEMS_WARDS = [];
   const fetchPreparationWards = async () => [];
   const fetchAllPages = async make => (await make()).data;
-  let writes = [];
+  let writes = [], outcomeWrites = [];
   const supabase = {
     from(table) {
-      let single = false, head = false;
+      let single = false, head = false, id, update;
       const chain = {
         select(_columns, options) { head = options?.head; return this; },
-        order() { return this; }, in() { return this; }, is() { return this; }, eq() { return this; },
+        order() { return this; }, in() { return this; }, is() { return this; }, eq(k, v) { if (k === "id") id = v; return this; },
         gte() { return this; }, lt() { return this; }, range() { return this; },
         maybeSingle() { single = true; return this; },
         insert(value) { writes.push({ table, value }); return this; },
+        update(value) { update = value; return this; },
         then(resolve, reject) {
+          if (table === "mems_calibration_tools" && update) {
+            const row = fixtures.find(tool => tool.id === id);
+            outcomeWrites.push({id, update});
+            Object.assign(row, update, {outcome_updated_at:"2026-12-18T08:00:00Z"});
+            return Promise.resolve({data:row, error:null}).then(resolve, reject);
+          }
           const data = table === 'mems_calibration_tools' ? fixtures :
             table === 'mems_report_operators' ? [{ name: 'Tester', position: 'Test' }] : [];
           return Promise.resolve({ data: single || head ? null : data, count: data.length, error: null })
@@ -111,6 +118,18 @@ const fakeDb = `
     await page.locator('#calNotes').fill('Test note');
     await page.locator('#calSave').click();
     await page.getByText(/Standard Reading ให้ครบ 2 รอบ/).waitFor();
+    assert.equal(await hasWrites(), 0);
+    await page.click("#calEntryOutcome");
+    await page.selectOption("#calOutcomeKind","damaged");
+    await page.fill("#calOutcomeReason","fixture: flow stops");
+    await page.click("#calOutcomeSave");
+    await page.locator("#calOutcomeDialog").waitFor({state:"hidden"});
+    assert.equal(await field(2).inputValue(), "0");
+    assert.equal(await field(4).inputValue(), "");
+    assert.equal(await page.locator("#calEntryOutcome").textContent(), "แก้สถานะ: ชำรุด");
+    assert.deepEqual(await page.evaluate(()=>outcomeWrites), [
+      {id:"pump-a",update:{outcome_status:"damaged",outcome_reason:"fixture: flow stops"}}
+    ]);
     assert.equal(await hasWrites(), 0);
     await page.evaluate(() => { window.originalSetItem = Storage.prototype.setItem; Storage.prototype.setItem = () => { throw new Error('quota'); }; });
     await draft.click();

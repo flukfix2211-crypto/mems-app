@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="site-footer.css?v=20261117-bars-1">
 <link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
 <link rel="stylesheet" href="calibration-history.css?v=20261217-studio">
-<link rel="stylesheet" href="calibration-discover.css?v=20261218-queue-cer-1">
+<link rel="stylesheet" href="calibration-discover.css?v=20261218-queue-outcome-1">
   <script defer src="mems-seasonal.js?v=6"></script>
   <script defer src="mems-seasonal-preferences.js?v=2"></script>
 </head>
@@ -98,9 +98,23 @@
   <section id="calPicker" class="cal-picker" aria-labelledby="calPickerTitle">
     <section class="cal-dashboard-stats" aria-label="ภาพรวมงานสอบเทียบ" aria-live="polite">
       <article class="cal-dashboard-stat">
-        <span class="cal-dashboard-stat-label" data-icon="box">เครื่องในทะเบียน</span>
+        <span class="cal-dashboard-stat-label" data-icon="box">ลงทะเบียนทั้งหมด</span>
         <strong id="calMetricTools" class="cal-dashboard-stat-value">—</strong>
-        <span class="cal-dashboard-stat-note">เครื่องมือที่พร้อมสอบเทียบ</span>
+        <span class="cal-dashboard-stat-note">จำนวนรายการในทะเบียนชุดนี้</span>
+      </article>
+      <article class="cal-dashboard-stat">
+        <span class="cal-dashboard-stat-label" data-icon="file">สอบเทียบแล้ว</span>
+        <strong id="calMetricDone" class="cal-dashboard-stat-value">—</strong>
+        <span class="cal-dashboard-stat-note">นับเครื่องที่มีผลและไม่ติดสถานะปัญหา</span>
+      </article>
+      <article class="cal-dashboard-stat cal-outcome-metric">
+        <span class="cal-dashboard-stat-label">ชำรุด / ค่าไม่ผ่าน</span>
+        <strong id="calMetricIssues" class="cal-dashboard-stat-value">—</strong>
+        <span id="calMetricIssueDetail" class="cal-dashboard-stat-note">แยกตามประเภทปัญหา</span>
+        <div class="cal-outcome-shortcuts" aria-label="เปิดคิวตามสถานะ">
+          <button type="button" data-queue-outcome="damaged">ดูชำรุด</button>
+          <button type="button" data-queue-outcome="failed">ดูค่าไม่ผ่าน</button>
+        </div>
       </article>
       <article class="cal-dashboard-stat">
         <span class="cal-dashboard-stat-label" data-icon="file">ประวัติใบรับรอง</span>
@@ -170,6 +184,10 @@
     <form id="calQueueFilters">
       <label class="work-search" data-icon="search"><input id="calQueueSearch" type="search" maxlength="100" aria-label="ค้นหาเครื่องมือ" placeholder="ชื่อเครื่อง, ID, เลขครุภัณฑ์ หรือ S/N"></label>
       <select id="calQueueDepartment" aria-label="หน่วยงาน"></select>
+      <select id="calQueueOutcome" aria-label="สถานะสอบเทียบ">
+        <option value="">ทุกสถานะ</option><option value="pending">รอสอบเทียบ</option>
+        <option value="done">สอบเทียบแล้ว</option><option value="damaged">ชำรุด</option><option value="failed">ค่าไม่ผ่าน</option>
+      </select>
       <select id="calQueueType" aria-label="ประเภทเครื่องมือ"></select>
       <select id="calQueueGroup" aria-label="จัดกลุ่มรายการ"><option value="department">จัดกลุ่มตามหน่วยงาน</option><option value="method">จัดกลุ่มตามประเภท</option></select>
     </form>
@@ -191,7 +209,7 @@
       <form method="dialog"><button type="submit" autofocus>ปิด</button></form>
     </div>
     <dl id="calQueuePreviewDetails"></dl>
-    <div class="cal-buttons"><button class="primary" id="calQueuePreviewStart" type="button">เริ่มสอบเทียบ →</button></div>
+    <div class="cal-buttons"><button class="cal-outcome-button" id="calQueuePreviewOutcome" type="button">ชำรุด / ค่าไม่ผ่าน</button><button class="primary" id="calQueuePreviewStart" type="button">เริ่มสอบเทียบ →</button></div>
   </dialog>
   <form id="calForm" hidden>
   <div class="entry-path">
@@ -253,10 +271,29 @@
   </details>
   <div class="entry-save">
     <p id="calDraftStatus" role="status" hidden></p>
+    <button class="cal-outcome-button" id="calEntryOutcome" type="button">ชำรุด / ค่าไม่ผ่าน</button>
     <button id="calSaveDraft" type="button" aria-describedby="calDraftStatus" hidden>บันทึกแบบร่าง</button>
     <button class="primary" id="calSave" type="submit">บันทึกผลสอบเทียบ</button>
   </div>
   </form>
+  <dialog id="calOutcomeDialog" class="cal-signer-dialog cal-discover-preview cal-outcome-dialog" aria-labelledby="calOutcomeTitle">
+    <div class="section-head">
+      <h2 id="calOutcomeTitle">บันทึกชำรุด / ค่าไม่ผ่าน</h2>
+      <form method="dialog"><button type="submit" id="calOutcomeClose">ปิด</button></form>
+    </div>
+    <form id="calOutcomeForm">
+      <p id="calOutcomeTool"></p>
+      <label for="calOutcomeKind">ประเภท</label>
+      <select id="calOutcomeKind" required autofocus>
+        <option value="">เลือกประเภท</option><option value="damaged">ชำรุด</option><option value="failed">ค่าไม่ผ่าน</option>
+      </select>
+      <label for="calOutcomeReason">เหตุผล</label>
+      <textarea id="calOutcomeReason" maxlength="1000" required rows="4"></textarea>
+      <p class="cal-dashboard-stat-note">บันทึกสถานะและเหตุผลเท่านั้น ไม่ออกใบ CER หรือแก้ผลการวัดเดิม</p>
+      <p id="calOutcomeStatus" role="status"></p>
+      <div class="cal-buttons"><button class="primary" id="calOutcomeSave" type="submit">บันทึกสถานะ</button></div>
+    </form>
+  </dialog>
   <section id="calHistory" aria-labelledby="calHistoryTitle" hidden>
     <div class="studio-heading">
       <h1 id="calHistoryTitle" tabindex="-1">ประวัติการสอบเทียบ</h1>
@@ -415,7 +452,7 @@
 <script src="calibration-autofill.js?v=1"></script>
 <script src="calibration-form.js?v=form69-1"></script>
 <script src="calibration-studio.js?v=20261217-queue-1"></script>
-<script src="calibration.js?v=20261218-queue-cer-1"></script>
+<script src="calibration.js?v=20261218-queue-outcome-1"></script>
 <script src="site-footer.js?v=1.1"></script>
 <script src="mems-controls.js?v=20261117-office-1"></script>
 </body>

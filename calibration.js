@@ -342,7 +342,8 @@
     activeTool = null;
     pending = null;
     editingRecordId = null;
-    for (const id of ["calMetricTools", "calMetricRecords", "calMetricMonth"]) get(id).textContent = "—";
+    for (const id of [...dashboardMetricIds, ...outcomeMetricIds]) get(id).textContent = "—";
+    get("calMetricIssueDetail").textContent = "แยกตามประเภทปัญหา";
     if (!get("calQueue").hidden) await openQueue();
     if (!get("calRegistered").hidden) await openRegisteredTools();
     if (ready) await loadDashboardMetrics();
@@ -642,6 +643,86 @@
   let queuePreviewTool = null;
   let queueCertificates = new Map();
   let queueCertificateLoadFailed = false;
+  const outcomeLabels = { damaged: "ชำรุด", failed: "ค่าไม่ผ่าน" };
+  const outcomeLabel = tool => Object.hasOwn(outcomeLabels, tool.outcome_status) ? outcomeLabels[tool.outcome_status] : "";
+  const dashboardMetricIds = ["calMetricTools", "calMetricRecords", "calMetricMonth"];
+  const outcomeMetricIds = ["calMetricDone", "calMetricIssues"];
+
+  function queueOutcome(tool) {
+    if (outcomeLabel(tool)) return tool.outcome_status;
+    return queueCertificates.has(tool.id) ? "done" : queueCertificateLoadFailed ? "unknown" : "pending";
+  }
+
+  const outcomeDialog = get("calOutcomeDialog");
+  let outcomeTool = null;
+
+  function openOutcome(tool) {
+    if (!tool) return;
+    outcomeTool = tool;
+    get("calOutcomeTool").textContent = tool.name + " · ID " + tool.tool_code;
+    get("calOutcomeKind").value = outcomeLabel(tool) ? tool.outcome_status : "";
+    get("calOutcomeReason").value = tool.outcome_reason || "";
+    get("calOutcomeReason").setCustomValidity("");
+    get("calOutcomeStatus").textContent = "";
+    get("calOutcomeSave").textContent = outcomeLabel(tool) ? "บันทึกการแก้ไขสถานะ" : "บันทึกสถานะ";
+    outcomeDialog.showModal();
+  }
+
+  async function saveOutcome(event) {
+    event.preventDefault();
+    const tool = outcomeTool;
+    const button = get("calOutcomeSave");
+    if (!tool || button.disabled) return;
+    const status = get("calOutcomeKind").value;
+    const reasonInput = get("calOutcomeReason");
+    const reason = reasonInput.value.trim();
+    if (!reason) {
+      reasonInput.setCustomValidity("กรุณากรอกเหตุผล");
+      reasonInput.reportValidity();
+      return;
+    }
+    if (!Object.hasOwn(outcomeLabels, status)) return;
+    const originalLabel = button.textContent;
+    const form = get("calOutcomeForm");
+    const statusLine = get("calOutcomeStatus");
+    button.disabled = get("calOutcomeClose").disabled = form.inert = true;
+    button.textContent = "กำลังบันทึก…";
+    statusLine.textContent = "";
+    try {
+      const query = supabase.from("mems_calibration_tools").update({outcome_status:status, outcome_reason:reason}).eq("id", tool.id);
+      const current = tool.outcome_updated_at ? query.eq("outcome_updated_at", tool.outcome_updated_at) : query.is("outcome_updated_at", null);
+      const {data, error} = await current.select("id,outcome_status,outcome_reason,outcome_updated_at").maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error("รายการนี้ถูกเปลี่ยนหรือไม่มีสิทธิ์แก้ไข ให้คัดลอกเหตุผลแล้วเปิดรายการใหม่");
+      for (const row of [tool, activeTool, queuePreviewTool, ...tools, ...registeredTools]) {
+        if (row?.id === tool.id) Object.assign(row, data);
+      }
+      outcomeDialog.close();
+      if (!get("calQueue").hidden) renderQueue();
+      if (activeTool?.id === tool.id) get("calEntryOutcome").textContent = "แก้สถานะ: " + outcomeLabel(tool);
+      loadDashboardMetrics().catch(console.warn);
+      notify("บันทึกสถานะ " + outcomeLabels[status] + " แล้ว");
+    } catch (error) {
+      console.warn("บันทึกสถานะสอบเทียบไม่สำเร็จ", error);
+      statusLine.textContent = "บันทึกไม่สำเร็จ · เหตุผลที่กรอกยังอยู่"
+        + (error instanceof Error ? " · " + error.message : "");
+    } finally {
+      button.disabled = get("calOutcomeClose").disabled = form.inert = false;
+      button.textContent = originalLabel;
+    }
+  }
+
+  get("calOutcomeForm").addEventListener("submit", saveOutcome);
+  get("calOutcomeReason").addEventListener("input", event => event.target.setCustomValidity(""));
+  outcomeDialog.addEventListener("cancel", event => {
+    if (get("calOutcomeSave").disabled) event.preventDefault();
+  });
+  get("calEntryOutcome").addEventListener("click", () => openOutcome(activeTool));
+  get("calQueuePreviewOutcome").addEventListener("click", () => {
+    const tool = queuePreviewTool;
+    get("calQueuePreview").close();
+    openOutcome(tool);
+  });
 
   async function loadQueueCertificates(registered, folder) {
     const numbers = new Map();
@@ -675,6 +756,7 @@
     scope.textContent = tool.folder_id ? "ประจำปี · " + get("calFolder").selectedOptions[0].text.replace("📁 ", "") : "สอบเทียบทั่วไป";
     get("calQueuePreviewTitle").textContent = tool.name;
     get("calQueuePreviewStart").textContent = readInfusionDraft(tool) ? "กรอกแบบร่างต่อ →" : "เริ่มสอบเทียบ →";
+    get("calQueuePreviewOutcome").textContent = outcomeLabel(tool) ? "แก้สถานะ: " + outcomeLabel(tool) : "ชำรุด / ค่าไม่ผ่าน";
     const details = get("calQueuePreviewDetails");
     details.replaceChildren();
     for (const [label, value] of [
@@ -682,6 +764,7 @@
       ["หน่วยงาน", tool.department], ["ประเภทเครื่องมือ", typeNames[tool.method]],
       ["ยี่ห้อ", tool.manufacturer], ["รุ่น", tool.model], ["S/N", tool.serial_number],
       ...queueCertificateDetails(tool),
+      ...(outcomeLabel(tool) ? [["สถานะ", outcomeLabel(tool)], ["เหตุผล", tool.outcome_reason]] : []),
     ]) {
       const term = document.createElement("dt");
       const description = document.createElement("dd");
@@ -698,10 +781,12 @@
     const department = get("calQueueDepartment").value;
     const method = get("calQueueType").value;
     const draftsOnly = get("calQueueDrafts").checked;
+    const outcome = get("calQueueOutcome").value;
     const groupKey = get("calQueueGroup").value;
     const groupOf = tool => groupKey === "department" ? tool.department : typeNames[tool.method];
     const matches = tools.filter(tool => (!draftsOnly || readInfusionDraft(tool)) && (!department || tool.department === department)
       && (!method || tool.method === method)
+      && (!outcome || outcome === queueOutcome(tool))
       && search.matches({ equipment: tool.name, identifiers: [tool.tool_code, tool.inventory_no, tool.serial_number],
         text: [tool.department, tool.manufacturer, tool.model] }));
     matches.sort((left, right) => groupOf(left).localeCompare(groupOf(right), "th")
@@ -763,6 +848,12 @@
           line.textContent = caption + " " + value;
           details.append(line);
         }
+        if (outcomeLabel(tool)) {
+          const badge = document.createElement("span");
+          badge.className = "queue-outcome";
+          badge.textContent = outcomeLabel(tool) + " · " + tool.outcome_reason;
+          details.append(badge);
+        }
         const button = document.createElement("button");
         button.type = "button";
         button.dataset.toolId = tool.id;
@@ -773,7 +864,16 @@
         const remove = trashButton("tool", tool.id, tool.name + " · ID " + tool.tool_code);
         remove.className = "queue-trash";
         remove.textContent = "ลบคิว";
-        actions.append(button, remove);
+        actions.append(button);
+        if (outcomeLabel(tool)) {
+          const edit = document.createElement("button");
+          edit.type = "button";
+          edit.className = "cal-outcome-button";
+          edit.textContent = "แก้สถานะ";
+          edit.addEventListener("click", () => openOutcome(tool));
+          actions.append(edit);
+        }
+        actions.append(remove);
         row.append(cover, text, details, actions);
         grid.append(row);
       }
@@ -786,7 +886,7 @@
         ? "ไม่พบแบบร่างในเบราว์เซอร์นี้ตามเงื่อนไขที่เลือก" : "ลองเปลี่ยนคำค้นหาหรือล้างตัวกรอง";
       list.append(empty);
     }
-    get("calQueueClear").hidden = !(get("calQueueSearch").value || department || method || draftsOnly);
+    get("calQueueClear").hidden = !(get("calQueueSearch").value || department || method || draftsOnly || outcome);
     get("calQueueCount").textContent = matches.length
       ? "พบ " + matches.length + " เครื่อง · หน้า " + (queuePage + 1) + " / " + Math.ceil(matches.length / pageSize)
       : "ไม่พบเครื่องมือในทะเบียนตามที่ค้นหา";
@@ -991,7 +1091,10 @@
     setOptions(typeSelect, data.equipment_types.map(name => [name, name]), "ทุกประเภท");
   }
 
+  let dashboardRequest = 0;
   async function loadDashboardMetrics() {
+    const request = ++dashboardRequest;
+    const folder = selectedFolder();
     const storageKey = get("calStorageKind").value + ":" + get("calFolder").value;
     const monthStart = today().slice(0, 7) + "-01";
     const [year, month] = monthStart.split("-").map(Number);
@@ -1005,18 +1108,36 @@
       inFolder(supabase.from("mems_calibration_tools").select("id", { count: "exact", head: true })),
       inFolder(supabase.from("mems_calibrations").select("id", { count: "exact", head: true })),
       inFolder(supabase.from("mems_calibrations").select("id", { count: "exact", head: true }))
-        .gte("calibrated_on", monthStart).lt("calibrated_on", nextMonth)
+        .gte("calibrated_on", monthStart).lt("calibrated_on", nextMonth),
+      fetchAllPages(() => inFolder(supabase.from("mems_calibration_tools").select("id,outcome_status"), folder).order("id"))
+        .then(async registered => {
+          const damaged = registered.filter(tool => tool.outcome_status === "damaged").length;
+          const failed = registered.filter(tool => tool.outcome_status === "failed").length;
+          const eligible = registered.filter(tool => !outcomeLabel(tool));
+          const certificates = await loadQueueCertificates(eligible, folder).catch(() => null);
+          return {done:certificates?.size, damaged, failed};
+        })
     ]);
-    if (storageKey !== get("calStorageKind").value + ":" + get("calFolder").value) return;
-    const metricIds = ["calMetricTools", "calMetricRecords", "calMetricMonth"];
+    if (request !== dashboardRequest || storageKey !== get("calStorageKind").value + ":" + get("calFolder").value) return;
     const labels = ["จำนวนเครื่องในทะเบียน", "จำนวนประวัติใบรับรอง", "จำนวนผลสอบเทียบเดือนนี้"];
-    results.forEach((result, index) => {
-      const value = get(metricIds[index]);
+    results.slice(0, 3).forEach((result, index) => {
+      const value = get(dashboardMetricIds[index]);
       const failed = result.status !== "fulfilled" || result.value.error;
       value.textContent = failed ? "—" : new Intl.NumberFormat("th-TH").format(result.value.count || 0);
       value.setAttribute("aria-label", failed ? labels[index] + " โหลดไม่สำเร็จ" : labels[index] + " " + (result.value.count || 0));
       value.closest(".cal-dashboard-stat").classList.toggle("is-unavailable", Boolean(failed));
     });
+    const outcomes = results[3].value;
+    const fmt = new Intl.NumberFormat("th-TH");
+    const issues = outcomes && outcomes.damaged + outcomes.failed;
+    for (const [index, value] of [outcomes?.done, issues].entries()) {
+      const element = get(outcomeMetricIds[index]);
+      element.textContent = value == null ? "—" : fmt.format(value);
+      element.closest(".cal-dashboard-stat").classList.toggle("is-unavailable", value == null);
+    }
+    get("calMetricIssueDetail").textContent = outcomes
+      ? "ชำรุด " + fmt.format(outcomes.damaged) + " · ค่าไม่ผ่าน " + fmt.format(outcomes.failed)
+      : "โหลดสถานะไม่สำเร็จ";
   }
 
   // History browsing is independent of the active registration folder.
@@ -1345,6 +1466,7 @@
     get("calDraftStatus").textContent = storedDraft
       ? "มีแบบร่างที่บันทึกไว้ในเบราว์เซอร์นี้"
       : "บันทึกแบบร่างไว้กรอกต่อในเบราว์เซอร์นี้ได้ แบบร่างจะไม่เข้าประวัติและไม่ออกใบรับรอง";
+    get("calEntryOutcome").textContent = outcomeLabel(tool) ? "แก้สถานะ: " + outcomeLabel(tool) : "ชำรุด / ค่าไม่ผ่าน";
     get("calSave").textContent = record ? "บันทึกการแก้ไข" : "บันทึกผลสอบเทียบ";
     get("calBack").textContent = record ? "← กลับไปประวัติ" : "← กลับไปคิวสอบเทียบ";
     const standardInput = get("calStandardReference");
@@ -2230,10 +2352,17 @@
   }));
   get("calQueueDrafts").addEventListener("change", () => { queuePage = 0; renderQueue(); });
   get("calQueueTab").addEventListener("click", guarded(openQueue));
+  document.querySelectorAll("[data-queue-outcome]").forEach(button => {
+    button.addEventListener("click", guarded(() => {
+      clearQueueFilters();
+      get("calQueueOutcome").value = button.dataset.queueOutcome;
+      return openQueue();
+    }, button));
+  });
   get("calQueueFilters").addEventListener("submit", event => event.preventDefault());
   get("calQueueFilters").addEventListener("input", () => { queuePage = 0; renderQueue(); });
   function clearQueueFilters() {
-    for (const id of ["calQueueSearch", "calQueueDepartment", "calQueueType"]) get(id).value = "";
+    for (const id of ["calQueueSearch", "calQueueDepartment", "calQueueType", "calQueueOutcome"]) get(id).value = "";
     queuePage = 0;
     get("calQueueDrafts").checked = false;
   }
