@@ -123,7 +123,7 @@ function instrumentArt(type) {
   if (/fuge|hematocrit|bath|amalgam|rotator/i.test(type)) return icon("lab");
   return icon("activity");
 }
-function renderRow(row, date, trash, complete) {
+function renderRow(row, date, trash, complete, savedAt) {
   const tr = document.createElement("tr");
   const a = row.asset_snapshot || {};
   const first = tr.insertCell();
@@ -151,7 +151,7 @@ function renderRow(row, date, trash, complete) {
   edit.title = "รายละเอียด / แก้ไข";
   edit.dataset.edit = row.id;
   tr.insertCell().append(edit, progressBadge(complete));
-  tr.insertCell().textContent = date;
+  entry(tr.insertCell(), date, savedAt && "บันทึกครั้งแรก " + savedAt);
   const pdf = document.createElement("button");
   pdf.type = "button";
   pdf.dataset.report = row.id;

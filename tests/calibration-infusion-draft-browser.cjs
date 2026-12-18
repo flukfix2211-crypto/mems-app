@@ -148,6 +148,7 @@ const fakeDb = `
     await page.reload();
     await page.locator('#calHistoryDrafts').waitFor();
     assert.match(await page.locator('#calHistoryDraftList').innerText(), /TEST-A.*ยังดำเนินการไม่เสร็จ/s);
+    assert.match(await page.locator('.cal-draft-saved-at').innerText(), /บันทึกแบบร่าง.*\d{2}:\d{2}/);
     assert.equal(await page.locator('#calList tr').count(),0);
     await page.fill('#calHistorySearch','TEST-B');
     await page.locator('#calHistoryDrafts').waitFor({state:'hidden'});

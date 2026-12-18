@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
 <link rel="stylesheet" href="calibration-history.css?v=20261218-progress-1">
 <link rel="stylesheet" href="calibration-discover.css?v=20261218-queue-outcome-1">
+<link rel="stylesheet" href="calibration-mems-theme.css?v=20261218-theme-time-1">
   <script defer src="mems-seasonal.js?v=6"></script>
   <script defer src="mems-seasonal-preferences.js?v=2"></script>
 </head>
@@ -69,7 +70,7 @@
   </div>
   <button id="calShade" type="button" aria-label="ปิดเมนู"></button>
   <nav id="calNav" aria-label="MEMs Cal">
-    <a href="index.html" aria-label="กลับหน้าหลัก MEMs"><div class="brand"><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#3459ed"/><path d="M6 21h7l4-11 6 20 4-13 2 4h5" stroke="white" stroke-width="3" stroke-linejoin="round" fill="none" stroke-linecap="round"/></svg><span>MEMs <b>Cal</b></span></div></a>
+    <a href="index.html" aria-label="กลับหน้าหลัก MEMs"><div class="brand"><img src="logo.png" alt="" width="37" height="37"><span>MEMs <b>Cal</b></span></div></a>
     <span class="studio-label">เมนูหลัก</span>
     <button id="calNewTab" data-icon="box" type="button" aria-pressed="true">ลงทะเบียนเครื่องมือ</button>
     <button id="calQueueTab" data-icon="activity" type="button" aria-pressed="false">คิวสอบเทียบ</button>
@@ -283,6 +284,7 @@
     </div>
     <form id="calOutcomeForm">
       <p id="calOutcomeTool"></p>
+      <p id="calOutcomeSavedAt" hidden></p>
       <label for="calOutcomeKind">ประเภท</label>
       <select id="calOutcomeKind" required autofocus>
         <option value="">เลือกประเภท</option><option value="damaged">ชำรุด</option><option value="failed">ค่าไม่ผ่าน</option>
@@ -456,9 +458,9 @@
 <script src="calibration-calculation.js"></script>
 <script src="calibration-autofill.js?v=1"></script>
 <script src="calibration-form.js?v=form69-1"></script>
-<script src="calibration-studio.js?v=20261218-progress-1"></script>
+<script src="calibration-studio.js?v=20261218-theme-time-1"></script>
 <script src="calibration-progress.js?v=20261218-progress-1"></script>
-<script src="calibration.js?v=20261218-optional-reason-1"></script>
+<script src="calibration.js?v=20261218-theme-time-1"></script>
 <script src="site-footer.js?v=1.1"></script>
 <script src="mems-controls.js?v=20261117-office-1"></script>
 </body>

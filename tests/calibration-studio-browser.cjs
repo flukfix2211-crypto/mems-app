@@ -6,6 +6,7 @@ const path = require("node:path");
 const root = path.resolve(__dirname, "..");
 const rows = ["Infusion Pump", "Defibrillator", "Digital Blood Pressure", "Syringe Pump"].map((equipment_type, i) => ({
   id: String(i), tool_id:String(i), calibrated_on: "2026-12-1" + (7-i), folder_id: [null, "a", null, "b"][i],
+  created_at: "2026-12-17T07:30:00Z",
   certificate_no: ["26PH0003","CAL26-PH0001","26PH0002","CAL26-PH0002"][i],
   department: ["ศูนย์เครื่องมือแพทย์","ICU","ER","OR"][i], equipment_type,
   method:["infusion","defibrillator","digital-bp","syringe"][i],
@@ -90,6 +91,9 @@ const rows = ["Infusion Pump", "Defibrillator", "Digital Blood Pressure", "Syrin
     await page.locator("#calList tr").nth(3).waitFor();
     const progressFor = cer => page.locator("#calList tr").filter({hasText:cer}).locator(".studio-progress");
     assert.equal(await progressFor("26PH0003").innerText(),"สำเร็จ");
+    assert.match(await page.locator("#calList tr").filter({hasText:"26PH0003"}).innerText(),/บันทึกครั้งแรก.*14:30/);
+    assert.equal(await page.locator(".studio-head").evaluate(el=>getComputedStyle(el).backgroundColor),"rgb(20, 43, 64)");
+    assert.equal(await page.locator("#calNav .brand img").getAttribute("src"),"logo.png");
     assert.equal(await progressFor("CAL26-PH0001").innerText(),"ยังดำเนินการไม่เสร็จ");
     await page.locator("#calSummary strong").filter({hasText:"4"}).waitFor();
     for (const width of [1440,1100,910,390]) {
@@ -179,8 +183,10 @@ const rows = ["Infusion Pump", "Defibrillator", "Digital Blood Pressure", "Syrin
     await page.selectOption("#calQueueOutcome","damaged");
     assert.equal(await page.locator("#calQueueList [data-tool-id]").count(),1);
     assert.equal(await uncertified.locator(".queue-outcome").innerText(),"ชำรุด");
+    assert.match(await uncertified.locator(".queue-saved-at").innerText(),/บันทึกสถานะล่าสุด.*15:00/);
     await uncertified.getByText("แก้สถานะ",{exact:true}).click();
     assert.equal(await page.inputValue("#calOutcomeReason"),"");
+    assert.match(await page.locator("#calOutcomeSavedAt").innerText(),/15:00/);
     await page.selectOption("#calOutcomeKind","failed");
     await page.fill("#calOutcomeReason","ค่าวัดเกินเกณฑ์");
     await page.click("#calOutcomeSave");
