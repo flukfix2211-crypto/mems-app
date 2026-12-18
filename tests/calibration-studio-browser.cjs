@@ -8,6 +8,9 @@ const rows = ["Infusion Pump", "Defibrillator", "Digital Blood Pressure", "Syrin
   id: String(i), tool_id:String(i), calibrated_on: "2026-12-1" + (7-i), folder_id: [null, "a", null, "b"][i],
   certificate_no: ["26PH0003","CAL26-PH0001","26PH0002","CAL26-PH0002"][i],
   department: ["ศูนย์เครื่องมือแพทย์","ICU","ER","OR"][i], equipment_type,
+  method:["infusion","defibrillator","digital-bp","syringe"][i],
+  measurements:i===0 ? [{rows:[[1,10,10.1,null,10.2,null,null,null],[2,100,99,null,101,null,null,null],[3,200,200,null,201,null,null,null]]}] :
+    [{rows:[[1,10,null,10,null,null,null,10]]}],
   asset_snapshot: {name:equipment_type, tool_code:"12345" + i, inventory_no:"6515-025-1123/65", manufacturer:"Test", model:"Model 1", serial_number:"A123"}
 }));
 (async () => {
@@ -85,6 +88,9 @@ const rows = ["Infusion Pump", "Defibrillator", "Digital Blood Pressure", "Syrin
     });
     await page.goto("https://mems.test/calibration.html");
     await page.locator("#calList tr").nth(3).waitFor();
+    const progressFor = cer => page.locator("#calList tr").filter({hasText:cer}).locator(".studio-progress");
+    assert.equal(await progressFor("26PH0003").innerText(),"สำเร็จ");
+    assert.equal(await progressFor("CAL26-PH0001").innerText(),"ยังดำเนินการไม่เสร็จ");
     await page.locator("#calSummary strong").filter({hasText:"4"}).waitFor();
     for (const width of [1440,1100,910,390]) {
       await page.setViewportSize({width,height:900});

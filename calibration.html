@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="calibration.css?v=20261217-entry-1">
 <link rel="stylesheet" href="site-footer.css?v=20261117-bars-1">
 <link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
-<link rel="stylesheet" href="calibration-history.css?v=20261217-studio">
+<link rel="stylesheet" href="calibration-history.css?v=20261218-progress-1">
 <link rel="stylesheet" href="calibration-discover.css?v=20261218-queue-outcome-1">
   <script defer src="mems-seasonal.js?v=6"></script>
   <script defer src="mems-seasonal-preferences.js?v=2"></script>
@@ -318,9 +318,14 @@
         </div>
         <button class="studio-submit" type="submit">ค้นหา</button>
       </form>
+      <section id="calHistoryDrafts" class="cal-history-drafts" aria-labelledby="calHistoryDraftTitle" hidden>
+        <h2 id="calHistoryDraftTitle">แบบร่างในเบราว์เซอร์นี้</h2>
+        <p>แบบร่างยังไม่ใช่ผลสอบเทียบและไม่รวมในยอดประวัติ</p>
+        <ul id="calHistoryDraftList"></ul>
+      </section>
       <div class="scroll" id="calHistoryScroll" tabindex="0" role="region" aria-label="รายการประวัติการสอบเทียบ">
         <table class="cal-history">
-          <thead><tr><th>เครื่องมือ</th><th>ID / เลขครุภัณฑ์</th><th>หน่วยงาน</th><th>ประเภท</th><th>Cert No.</th><th aria-sort="descending"><button type="button" id="calSort" data-icon="sort">วันที่สอบเทียบ</button></th><th>จัดการ</th></tr></thead>
+          <thead><tr><th>เครื่องมือ</th><th>ID / เลขครุภัณฑ์</th><th>หน่วยงาน</th><th>ประเภท</th><th>Cert No. / สถานะ</th><th aria-sort="descending"><button type="button" id="calSort" data-icon="sort">วันที่สอบเทียบ</button></th><th>จัดการ</th></tr></thead>
           <tbody id="calList"></tbody>
         </table>
       </div>
@@ -451,8 +456,9 @@
 <script src="calibration-calculation.js"></script>
 <script src="calibration-autofill.js?v=1"></script>
 <script src="calibration-form.js?v=form69-1"></script>
-<script src="calibration-studio.js?v=20261217-queue-1"></script>
-<script src="calibration.js?v=20261218-queue-outcome-1"></script>
+<script src="calibration-studio.js?v=20261218-progress-1"></script>
+<script src="calibration-progress.js?v=20261218-progress-1"></script>
+<script src="calibration.js?v=20261218-progress-outcome-1"></script>
 <script src="site-footer.js?v=1.1"></script>
 <script src="mems-controls.js?v=20261117-office-1"></script>
 </body>
