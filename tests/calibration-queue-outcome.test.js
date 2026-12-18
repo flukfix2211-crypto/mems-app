@@ -31,6 +31,11 @@ test("calibration outcomes are writable only by authorized users on active regis
     `);
     const migration = fs.readdirSync(path.join(__dirname, "../supabase/migrations")).find(name => name.endsWith("_calibration_queue_outcome.sql"));
     await db.exec(fs.readFileSync(path.join(__dirname, "../supabase/migrations", migration), "utf8"));
+    await db.exec("update mems_calibration_tools set outcome_status='damaged', outcome_reason='old reason' where id=2");
+    const optional = fs.readdirSync(path.join(__dirname, "../supabase/migrations")).find(name => name.endsWith("_calibration_optional_outcome_reason.sql"));
+    await db.exec(fs.readFileSync(path.join(__dirname, "../supabase/migrations", optional), "utf8"));
+    assert.equal((await db.query("select outcome_reason from mems_calibration_tools where id=2")).rows[0].outcome_reason, "old reason");
+    await db.exec("update mems_calibration_tools set outcome_status=null, outcome_reason='' where id=2");
 
     const patch = (id, status, reason) => db.query(
       "update mems_calibration_tools set outcome_status=$2,outcome_reason=$3 where id=$1 returning id,outcome_status,outcome_reason,outcome_updated_at,outcome_updated_by",
@@ -48,9 +53,10 @@ test("calibration outcomes are writable only by authorized users on active regis
     assert.equal((await patch(3, "damaged", "reason")).rows.length, 0);
     await assert.rejects(() => db.exec("update mems_calibration_tools set tool_code='rewrite' where id=1"), {code:"42501"});
 
-    const first = (await patch(1, "damaged", "หน้าจอไม่ติด")).rows[0];
+    const first = (await patch(1, "damaged", "")).rows[0];
     assert.equal(first.outcome_updated_by, actor);
     assert.equal(first.outcome_status, "damaged");
+    assert.equal(first.outcome_reason, "");
     assert(first.outcome_updated_at);
     const updated = (await patch(1, "failed", "ค่าเกินเกณฑ์")).rows[0];
     assert.equal(updated.outcome_reason, "ค่าเกินเกณฑ์");
