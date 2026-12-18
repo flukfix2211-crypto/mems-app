@@ -662,7 +662,6 @@
     get("calOutcomeTool").textContent = tool.name + " · ID " + tool.tool_code;
     get("calOutcomeKind").value = outcomeLabel(tool) ? tool.outcome_status : "";
     get("calOutcomeReason").value = tool.outcome_reason || "";
-    get("calOutcomeReason").setCustomValidity("");
     get("calOutcomeStatus").textContent = "";
     get("calOutcomeSave").textContent = outcomeLabel(tool) ? "บันทึกการแก้ไขสถานะ" : "บันทึกสถานะ";
     outcomeDialog.showModal();
@@ -674,13 +673,7 @@
     const button = get("calOutcomeSave");
     if (!tool || button.disabled) return;
     const status = get("calOutcomeKind").value;
-    const reasonInput = get("calOutcomeReason");
-    const reason = reasonInput.value.trim();
-    if (!reason) {
-      reasonInput.setCustomValidity("กรุณากรอกเหตุผล");
-      reasonInput.reportValidity();
-      return;
-    }
+    const reason = get("calOutcomeReason").value.trim();
     if (!Object.hasOwn(outcomeLabels, status)) return;
     const originalLabel = button.textContent;
     const form = get("calOutcomeForm");
@@ -713,7 +706,6 @@
   }
 
   get("calOutcomeForm").addEventListener("submit", saveOutcome);
-  get("calOutcomeReason").addEventListener("input", event => event.target.setCustomValidity(""));
   outcomeDialog.addEventListener("cancel", event => {
     if (get("calOutcomeSave").disabled) event.preventDefault();
   });
@@ -851,7 +843,7 @@
         if (outcomeLabel(tool)) {
           const badge = document.createElement("span");
           badge.className = "queue-outcome";
-          badge.textContent = outcomeLabel(tool) + " · " + tool.outcome_reason;
+          badge.textContent = [outcomeLabel(tool), tool.outcome_reason].filter(Boolean).join(" · ");
           details.append(badge);
         }
         const button = document.createElement("button");

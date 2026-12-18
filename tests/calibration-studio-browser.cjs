@@ -168,21 +168,19 @@ const rows = ["Infusion Pump", "Defibrillator", "Digital Blood Pressure", "Syrin
     await uncertified.getByText("ดูรายละเอียด",{exact:true}).click();
     await page.click("#calQueuePreviewOutcome");
     await page.selectOption("#calOutcomeKind","damaged");
+    assert.equal(await page.locator("#calOutcomeReason").getAttribute("required"),null);
     await page.fill("#calOutcomeReason","   ");
-    await page.click("#calOutcomeSave");
-    assert.equal(outcomeWrites.length,0);
-    await page.fill("#calOutcomeReason","หน้าจอไม่ติด");
     rejectOutcome = true;
     await page.click("#calOutcomeSave");
     await page.locator("#calOutcomeStatus").filter({hasText:"บันทึกไม่สำเร็จ"}).waitFor();
-    assert.equal(await page.inputValue("#calOutcomeReason"),"หน้าจอไม่ติด");
+    assert.equal(await page.inputValue("#calOutcomeReason"),"   ");
     await page.click("#calOutcomeSave");
     await page.locator("#calOutcomeDialog").waitFor({state:"hidden"});
     await page.selectOption("#calQueueOutcome","damaged");
     assert.equal(await page.locator("#calQueueList [data-tool-id]").count(),1);
-    assert.match(await uncertified.innerText(),/ชำรุด · หน้าจอไม่ติด/);
+    assert.equal(await uncertified.locator(".queue-outcome").innerText(),"ชำรุด");
     await uncertified.getByText("แก้สถานะ",{exact:true}).click();
-    assert.equal(await page.inputValue("#calOutcomeReason"),"หน้าจอไม่ติด");
+    assert.equal(await page.inputValue("#calOutcomeReason"),"");
     await page.selectOption("#calOutcomeKind","failed");
     await page.fill("#calOutcomeReason","ค่าวัดเกินเกณฑ์");
     await page.click("#calOutcomeSave");
@@ -191,7 +189,7 @@ const rows = ["Infusion Pump", "Defibrillator", "Digital Blood Pressure", "Syrin
     await page.selectOption("#calQueueOutcome","failed");
     assert.match(await uncertified.innerText(),/ค่าไม่ผ่าน · ค่าวัดเกินเกณฑ์/);
     assert.deepEqual(outcomeWrites,[
-      {id:"0",update:{outcome_status:"damaged",outcome_reason:"หน้าจอไม่ติด"},version:"is.null"},
+      {id:"0",update:{outcome_status:"damaged",outcome_reason:""},version:"is.null"},
       {id:"0",update:{outcome_status:"failed",outcome_reason:"ค่าวัดเกินเกณฑ์"},version:"eq.2026-12-18T08:00:00Z"}
     ]);
     await page.click("#calQueueRegister");
