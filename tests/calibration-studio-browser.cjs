@@ -18,7 +18,8 @@ const rows = ["Infusion Pump", "Defibrillator", "Digital Blood Pressure", "Syrin
   try {
     const page = await browser.newPage({viewport:{width:1440,height:900}});
     page.setDefaultTimeout(4500);
-    const errors = [], queries = [], registrations = [], trashCalls = [];
+    const errors = [], queries = [], registrations = [], trashCalls = [], outcomeWrites = [];
+    let rejectOutcome = false;
     const trashed = new Set();
     const tools = rows.map((r,i) => ({...r.asset_snapshot,id:r.id,folder_id:"a",department:i===3?"ER":"ICU",
       method:["infusion","defibrillator","digital-bp","syringe"][i],serial_number:"SN-00"+i,
@@ -54,7 +55,17 @@ const rows = ["Infusion Pump", "Defibrillator", "Digital Blood Pressure", "Syrin
         }
         if (table === "mems_calibration_tools") {
           if (req.method()==="POST") registrations.push(req.postDataJSON());
-          else data = tools.filter(t=>q.get("folder_id")==="eq."+t.folder_id && !trashed.has(t.id));
+          else if (req.method()==="PATCH") {
+            const tool = tools.find(t=>q.get("id")==="eq."+t.id && !trashed.has(t.id));
+            if (rejectOutcome) {
+              rejectOutcome = false;
+              return route.fulfill({status:403,json:{message:"fixture rejected"},headers:{"access-control-allow-origin":"*"}});
+            }
+            const update = req.postDataJSON();
+            outcomeWrites.push({id:tool.id, update, version:q.get("outcome_updated_at")});
+            Object.assign(tool, update, {outcome_updated_at:"2026-12-18T08:00:00Z"});
+            data = [tool];
+          } else data = tools.filter(t=>q.get("folder_id")==="eq."+t.folder_id && !trashed.has(t.id));
         }
         if (table === "mems_calibrations") {
           queries.push(q);
@@ -154,6 +165,44 @@ const rows = ["Infusion Pump", "Defibrillator", "Digital Blood Pressure", "Syrin
     assert.equal(await page.locator("#calQueueList [data-tool-id]").count(),0);
     await page.click("#calQueueClear");
     await checkLayout("list");
+    await uncertified.getByText("ดูรายละเอียด",{exact:true}).click();
+    await page.click("#calQueuePreviewOutcome");
+    await page.selectOption("#calOutcomeKind","damaged");
+    await page.fill("#calOutcomeReason","   ");
+    await page.click("#calOutcomeSave");
+    assert.equal(outcomeWrites.length,0);
+    await page.fill("#calOutcomeReason","หน้าจอไม่ติด");
+    rejectOutcome = true;
+    await page.click("#calOutcomeSave");
+    await page.locator("#calOutcomeStatus").filter({hasText:"บันทึกไม่สำเร็จ"}).waitFor();
+    assert.equal(await page.inputValue("#calOutcomeReason"),"หน้าจอไม่ติด");
+    await page.click("#calOutcomeSave");
+    await page.locator("#calOutcomeDialog").waitFor({state:"hidden"});
+    await page.selectOption("#calQueueOutcome","damaged");
+    assert.equal(await page.locator("#calQueueList [data-tool-id]").count(),1);
+    assert.match(await uncertified.innerText(),/ชำรุด · หน้าจอไม่ติด/);
+    await uncertified.getByText("แก้สถานะ",{exact:true}).click();
+    assert.equal(await page.inputValue("#calOutcomeReason"),"หน้าจอไม่ติด");
+    await page.selectOption("#calOutcomeKind","failed");
+    await page.fill("#calOutcomeReason","ค่าวัดเกินเกณฑ์");
+    await page.click("#calOutcomeSave");
+    await page.locator("#calOutcomeDialog").waitFor({state:"hidden"});
+    await uncertified.waitFor({state:"hidden"});
+    await page.selectOption("#calQueueOutcome","failed");
+    assert.match(await uncertified.innerText(),/ค่าไม่ผ่าน · ค่าวัดเกินเกณฑ์/);
+    assert.deepEqual(outcomeWrites,[
+      {id:"0",update:{outcome_status:"damaged",outcome_reason:"หน้าจอไม่ติด"},version:"is.null"},
+      {id:"0",update:{outcome_status:"failed",outcome_reason:"ค่าวัดเกินเกณฑ์"},version:"eq.2026-12-18T08:00:00Z"}
+    ]);
+    await page.click("#calQueueRegister");
+    await page.locator("#calPicker").waitFor();
+    await page.waitForFunction(()=>document.querySelector("#calMetricTools").textContent==="4"
+      && document.querySelector("#calMetricDone").textContent==="1"
+      && document.querySelector("#calMetricIssues").textContent==="1");
+    assert.match(await page.locator("#calMetricIssueDetail").innerText(),/ชำรุด 0 · ค่าไม่ผ่าน 1/);
+    await page.click('[data-queue-outcome="failed"]');
+    await uncertified.waitFor();
+    assert.equal(await page.locator("#calQueueList [data-tool-id]").count(),1);
     await page.click("#calQueueRegister");
     await page.locator("#calPicker").waitFor();
     await checkLayout("picker");

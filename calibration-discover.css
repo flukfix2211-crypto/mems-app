@@ -115,7 +115,7 @@
     padding:16px var(--work-pad);font-size:.94rem;overflow-wrap:anywhere}
   #calRegisteredList .cal-queue-row p{margin:4px 0 0;color:var(--muted);font-size:.86rem}
   #calRegisteredList button{font-size:.84rem;color:#a4404e;border-color:var(--line)}
-  #calQueueFilters {display:grid;grid-template-columns:minmax(240px,2fr) repeat(3,minmax(0,1fr))}
+  #calQueueFilters {display:grid;grid-template-columns:minmax(225px,1.65fr) repeat(4,minmax(0,1fr))}
   #calQueueFilters select {width:100%}
   .cal-discover-toolbar {padding:0 var(--work-pad) 14px;border-bottom:1px solid var(--line);gap:14px}
   .cal-discover-toolbar p,#calRegisteredCount {color:var(--muted);margin:0 auto 0 0;font-size:.87rem}
@@ -220,3 +220,18 @@
   .reg-department label{flex-basis:100%}
   #calRegister #calDepartmentOpen{font-size:.85rem}
 }
+
+/* Calibration exception status (not a certificate or measurement). */
+.cal-outcome-button { color:#9c3e24; background:#fff7ed; border-color:#f0cfb7; }
+.queue-outcome { color:#9c3e24; font-weight:700; overflow-wrap:anywhere; }
+.cal-outcome-metric .cal-dashboard-stat-value { color:#9c3e24; }
+.cal-outcome-dialog #calOutcomeForm { display:grid; gap:8px; }
+.cal-outcome-dialog #calOutcomeForm :is(select,textarea) { width:100%; min-width:0; }
+.cal-outcome-dialog #calOutcomeForm p { margin:0 0 4px; overflow-wrap:anywhere; }
+.cal-outcome-dialog #calOutcomeStatus:not(:empty) { color:#922e36; }
+@media (max-width:560px) {
+  #calPicker .cal-dashboard-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+}
+
+.cal-outcome-shortcuts { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:6px; }
+.cal-outcome-shortcuts button { min-height:30px; padding:3px 8px; color:#933f26; font-size:.78rem; }
