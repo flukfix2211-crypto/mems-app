@@ -20,7 +20,7 @@ const fakeDb = `
       let single = false, head = false;
       const chain = {
         select(_columns, options) { head = options?.head; return this; },
-        order() { return this; }, is() { return this; }, eq() { return this; },
+        order() { return this; }, in() { return this; }, is() { return this; }, eq() { return this; },
         gte() { return this; }, lt() { return this; }, range() { return this; },
         maybeSingle() { single = true; return this; },
         insert(value) { writes.push({ table, value }); return this; },
@@ -125,9 +125,14 @@ const fakeDb = `
     assert.equal(await field(4).inputValue(), '');
     assert.equal(await hasWrites(), 0);
 
+    const draftCer = await page.locator('#calCertificate').inputValue();
     await page.reload();
     await page.locator('#calQueueTab').click();
     await page.getByText('มีแบบร่าง', { exact: true }).waitFor();
+    const draftCard = page.locator('.cal-discover-item').filter({has:page.locator('[data-tool-id="pump-a"]')});
+    assert.equal(await draftCard.locator('.queue-certificate').innerText(), 'เลขใบ CER (แบบร่าง) ' + draftCer);
+    const otherCard = page.locator('.cal-discover-item').filter({has:page.locator('[data-tool-id="pump-b"]')});
+    assert.equal(await otherCard.locator('.queue-certificate').innerText(), 'เลขใบ CER ยังไม่มี');
     await open('pump-b');
     assert.equal(await field(2).inputValue(), '');
     await open('pump-a');

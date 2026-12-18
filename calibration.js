@@ -640,6 +640,33 @@
   }
 
   let queuePreviewTool = null;
+  let queueCertificates = new Map();
+  let queueCertificateLoadFailed = false;
+
+  async function loadQueueCertificates(registered, folder) {
+    const numbers = new Map();
+    for (let offset = 0; offset < registered.length; offset += 60) {
+      const ids = registered.slice(offset, offset + 60).map(tool => tool.id);
+      const history = await fetchAllPages(() => inFolder(supabase.from("mems_calibrations")
+        .select("tool_id,certificate_no"), folder).in("tool_id", ids)
+        .order("calibrated_on", { ascending: false })
+        .order("created_at", { ascending: false }).order("id", { ascending: false }));
+      for (const record of history) {
+        if (record.certificate_no && !numbers.has(record.tool_id)) numbers.set(record.tool_id, record.certificate_no);
+      }
+    }
+    return numbers;
+  }
+
+  function queueCertificateDetails(tool, draft = readInfusionDraft(tool)) {
+    const issued = queueCertificates.get(tool.id);
+    const draftNumber = draft?.fields[0]?.trim();
+    const result = [];
+    if (draftNumber) result.push(["เลขใบ CER (แบบร่าง)", draftNumber]);
+    if (issued) result.push(["เลขใบ CER ล่าสุด", issued]);
+    if (!result.length) result.push(["เลขใบ CER", queueCertificateLoadFailed ? "โหลดไม่ได้" : "ยังไม่มี"]);
+    return result;
+  }
 
   function openQueuePreview(tool) {
     queuePreviewTool = tool;
@@ -654,6 +681,7 @@
       ["ID เครื่องมือ", tool.tool_code], ["เลขครุภัณฑ์", tool.inventory_no],
       ["หน่วยงาน", tool.department], ["ประเภทเครื่องมือ", typeNames[tool.method]],
       ["ยี่ห้อ", tool.manufacturer], ["รุ่น", tool.model], ["S/N", tool.serial_number],
+      ...queueCertificateDetails(tool),
     ]) {
       const term = document.createElement("dt");
       const description = document.createElement("dd");
@@ -679,6 +707,7 @@
     matches.sort((left, right) => groupOf(left).localeCompare(groupOf(right), "th")
       || left.name.localeCompare(right.name, "th") || left.tool_code.localeCompare(right.tool_code, "th"));
 
+    queuePage = Math.max(0, Math.min(queuePage, Math.ceil(matches.length / pageSize) - 1));
     const groups = new Map();
     for (const tool of matches.slice(queuePage * pageSize, (queuePage + 1) * pageSize)) {
       const group = groupOf(tool);
@@ -711,11 +740,12 @@
         code.className = "queue-code";
         code.textContent = "ID " + tool.tool_code;
         text.append(label, code);
-        if (readInfusionDraft(tool)) {
-          const draft = document.createElement("span");
-          draft.className = "queue-draft";
-          draft.textContent = "มีแบบร่าง";
-          text.append(draft);
+        const savedDraft = readInfusionDraft(tool);
+        if (savedDraft) {
+          const badge = document.createElement("span");
+          badge.className = "queue-draft";
+          badge.textContent = "มีแบบร่าง";
+          text.append(badge);
         }
         const details = document.createElement("div");
         details.className = "queue-meta";
@@ -727,12 +757,24 @@
           line.textContent = value;
           details.append(line);
         }
+        for (const [caption, value] of queueCertificateDetails(tool, savedDraft)) {
+          const line = document.createElement("span");
+          line.className = "queue-certificate";
+          line.textContent = caption + " " + value;
+          details.append(line);
+        }
         const button = document.createElement("button");
         button.type = "button";
         button.dataset.toolId = tool.id;
         button.textContent = "ดูรายละเอียด";
         button.setAttribute("aria-label", "ดูรายละเอียด " + tool.name + " " + tool.tool_code);
-        row.append(cover, text, details, button);
+        const actions = document.createElement("div");
+        actions.className = "queue-actions";
+        const remove = trashButton("tool", tool.id, tool.name + " · ID " + tool.tool_code);
+        remove.className = "queue-trash";
+        remove.textContent = "ลบคิว";
+        actions.append(button, remove);
+        row.append(cover, text, details, actions);
         grid.append(row);
       }
       list.append(section);
@@ -765,6 +807,8 @@
     get("calQueueFilters").inert = true;
     get("calQueueDrafts").disabled = get("calQueueClear").disabled = true;
     tools = [];
+    queueCertificates = new Map();
+    queueCertificateLoadFailed = false;
     if (get("calStorageKind").value === "fiscal" && !get("calFolder").value) {
       get("calQueueCount").textContent = "กรุณาเลือกปีงบประมาณ";
       get("calFolder").focus();
@@ -780,6 +824,17 @@
       throw error;
     }
     if (request !== queueRequest) return;
+    let certificates = new Map();
+    let certificateLoadFailed = false;
+    try {
+      certificates = await loadQueueCertificates(data, folder);
+    } catch (error) {
+      console.warn("โหลดเลขใบ CER ในคิวสอบเทียบไม่สำเร็จ", error);
+      certificateLoadFailed = true;
+    }
+    if (request !== queueRequest) return;
+    queueCertificates = certificates;
+    queueCertificateLoadFailed = certificateLoadFailed;
     get("calQueueFilters").inert = false;
     get("calQueueDrafts").disabled = get("calQueueClear").disabled = false;
     tools = data;
@@ -1067,8 +1122,11 @@
       if (kind === "tool") {
         if (activeTool?.id === id) activeTool = null;
         registeredTools = registeredTools.filter(item => item.id !== id);
+        tools = tools.filter(item => item.id !== id);
+        queueCertificates.delete(id);
         registeredPage = 0;
-        renderRegisteredTools();
+        if (!get("calRegistered").hidden) renderRegisteredTools();
+        if (!get("calQueue").hidden) renderQueue();
       } else {
         page = 0;
         await loadHistory();
@@ -1110,6 +1168,7 @@
               await loadTrash();
               if (!get("calRegistered").hidden) await openRegisteredTools();
               if (!get("calHistory").hidden) await loadHistory();
+              if (!get("calQueue").hidden) await openQueue();
               status.textContent = "กู้คืนแล้ว · " + status.textContent;
             } catch (error) {
               status.textContent = error.message || "กู้คืนไม่สำเร็จ";
