@@ -140,7 +140,12 @@
   .queue-code,.queue-draft{display:inline-block;margin:5px 6px 0 0;font-size:.82rem;color:#3456c0;font-weight:540}
   .queue-draft{background:#fff3d8;color:#875306;padding:2px 8px;border-radius:6px}
   .queue-meta{display:grid;gap:3px;color:var(--muted);font-size:.87rem;align-self:start}
-  [data-view="cards"] .queue-meta,[data-view="cards"] .cal-discover-item button{grid-column:1/-1}
+  [data-view="cards"] .queue-meta,[data-view="cards"] .queue-actions{grid-column:1/-1}
+  .queue-certificate{font-weight:600;overflow-wrap:anywhere;color:var(--ink,#162440)}
+  .queue-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+  [data-view="cards"] .queue-actions button:first-child{flex:1 1 auto}
+  #calQueueList .cal-discover-item .queue-trash{color:#a43e4a;background:#fff2f4}
+  #calQueueList .cal-discover-item .queue-trash:hover{background:#9d3540!important;color:#fff!important}
   [data-view="cards"] .cal-discover-item{grid-template-rows:auto 1fr auto}
   #calQueueList .cal-discover-item button{color:var(--brand);background:var(--light);border:0;min-height:39px}
   #calQueueList .cal-discover-item button:hover{color:white!important;background:var(--brand)!important}

@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const root = path.resolve(__dirname, "..");
 const rows = ["Infusion Pump", "Defibrillator", "Digital Blood Pressure", "Syringe Pump"].map((equipment_type, i) => ({
-  id: String(i), calibrated_on: "2026-12-1" + (7-i), folder_id: [null, "a", null, "b"][i],
+  id: String(i), tool_id:String(i), calibrated_on: "2026-12-1" + (7-i), folder_id: [null, "a", null, "b"][i],
   certificate_no: ["26PH0003","CAL26-PH0001","26PH0002","CAL26-PH0002"][i],
   department: ["ศูนย์เครื่องมือแพทย์","ICU","ER","OR"][i], equipment_type,
   asset_snapshot: {name:equipment_type, tool_code:"12345" + i, inventory_no:"6515-025-1123/65", manufacturer:"Test", model:"Model 1", serial_number:"A123"}
@@ -15,7 +15,8 @@ const rows = ["Infusion Pump", "Defibrillator", "Digital Blood Pressure", "Syrin
   try {
     const page = await browser.newPage({viewport:{width:1440,height:900}});
     page.setDefaultTimeout(4500);
-    const errors = [], queries = [], registrations = [];
+    const errors = [], queries = [], registrations = [], trashCalls = [];
+    const trashed = new Set();
     const tools = rows.map((r,i) => ({...r.asset_snapshot,id:r.id,folder_id:"a",department:i===3?"ER":"ICU",
       method:["infusion","defibrillator","digital-bp","syringe"][i],serial_number:"SN-00"+i,
       inventory_no:"INV-"+i,created_at:"2026-12-17T03:30:00Z"}));
@@ -38,16 +39,30 @@ const rows = ["Infusion Pump", "Defibrillator", "Digital Blood Pressure", "Syrin
         let data = [];
         if (table === "mems_calibration_filter_options") data = {departments:["ICU","ER"],equipment_types:["Infusion Pump","Defibrillator"]};
         if (table === "mems_calibration_folders") data = [{id:"a",fiscal_year:2570},{id:"b",fiscal_year:2569}];
+        if (table === "mems_change_calibration_trash") {
+          const action = req.postDataJSON();
+          trashCalls.push(action);
+          if (action.p_restore) trashed.delete(action.p_id);
+          else trashed.add(action.p_id);
+          data = null;
+        }
+        if (table === "mems_list_calibration_trash") {
+          data = tools.filter(t=>trashed.has(t.id)).map(t=>({id:t.id,kind:"tool",label:t.name,can_restore:true,expires_at:null}));
+        }
         if (table === "mems_calibration_tools") {
           if (req.method()==="POST") registrations.push(req.postDataJSON());
-          else data = tools.filter(t=>q.get("folder_id")==="eq."+t.folder_id);
+          else data = tools.filter(t=>q.get("folder_id")==="eq."+t.folder_id && !trashed.has(t.id));
         }
         if (table === "mems_calibrations") {
           queries.push(q);
           const scope = q.get("folder_id");
-          data = rows.filter(r => !scope || (scope==="is.null" ? !r.folder_id : scope==="not.is.null" ? r.folder_id : scope==="eq."+r.folder_id));
+          data = rows.filter(r => !trashed.has(r.tool_id) && (!scope || (scope==="is.null" ? !r.folder_id : scope==="not.is.null" ? r.folder_id : scope==="eq."+r.folder_id)));
+          if (q.has("tool_id") && q.get("select")==="tool_id,certificate_no") {
+            data = data.filter(r=>q.get("tool_id").slice(4,-1).split(",").includes(r.tool_id));
+            if (data.some(r=>r.tool_id==="1")) data.push({...data.find(r=>r.tool_id==="1"),certificate_no:"CAL25-PH0999",calibrated_on:"2025-12-01"});
+          }
         }
-        return route.fulfill({json:data,headers:{"access-control-allow-origin":"*","access-control-expose-headers":"Content-Range","content-range":"*/"+data.length}});
+        return route.fulfill({json:data,headers:{"access-control-allow-origin":"*","access-control-expose-headers":"Content-Range","content-range":"*/"+(data?.length??0)}});
       }
       if (url.origin!=="https://mems.test") return route.abort();
       const name = url.pathname.slice(1);
@@ -94,6 +109,30 @@ const rows = ["Infusion Pump", "Defibrillator", "Digital Blood Pressure", "Syrin
     assert.equal(await page.inputValue("#calStorageKind"),"fiscal");
     await page.locator("#calQueueList [data-tool-id]").nth(3).waitFor();
     await checkLayout("queue");
+    const certified = page.locator(".cal-discover-item").filter({has:page.locator('[data-tool-id="1"]')});
+    assert.match(await certified.innerText(),/เลขใบ CER ล่าสุด CAL26-PH0001/);
+    assert.doesNotMatch(await certified.innerText(),/CAL25-PH0999/);
+    const uncertified = page.locator(".cal-discover-item").filter({has:page.locator('[data-tool-id="0"]')});
+    assert.match(await uncertified.innerText(),/เลขใบ CER ยังไม่มี/);
+    assert.doesNotMatch(await uncertified.innerText(),/26PH0003/);
+    await certified.getByText("ดูรายละเอียด",{exact:true}).click();
+    await page.locator("#calQueuePreview[open]").getByText("CAL26-PH0001",{exact:true}).waitFor();
+    await page.keyboard.press("Escape");
+    page.once("dialog",d=>d.dismiss());
+    await certified.getByText("ลบคิว",{exact:true}).click();
+    assert.equal(trashCalls.length,0);
+    page.once("dialog",d=>d.accept());
+    await certified.getByText("ลบคิว",{exact:true}).click();
+    await certified.waitFor({state:"hidden"});
+    assert.deepEqual(trashCalls,[{p_kind:"tool",p_id:"1",p_restore:false}]);
+    await page.setViewportSize({width:1440,height:900});
+    await page.click("#calTrashTab");
+    await page.locator("#calTrashList").getByRole("button",{name:"กู้คืน Defibrillator"}).click();
+    await page.locator("#calTrashStatus").filter({hasText:"กู้คืนแล้ว"}).waitFor();
+    await page.click("#calTrashClose");
+    await certified.waitFor();
+    assert.deepEqual(trashCalls[1],{p_kind:"tool",p_id:"1",p_restore:true});
+    await page.setViewportSize({width:390,height:900});
     await page.selectOption("#calFolder","");
     await page.locator("#calQueueCount").filter({hasText:"กรุณาเลือกปีงบประมาณ"}).waitFor();
     await page.selectOption("#calFolder","b");
