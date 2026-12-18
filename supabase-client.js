@@ -542,11 +542,20 @@ async function memsResolveAssetQr(reference) {
   if (!normalizeMachineNo(asset.no)) throw new Error('กรุณาเพิ่มหมายเลขในทะเบียนก่อน');
   return asset;
 }
-async function fetchRegistryEquipment() {
-  return fetchAllPages(() => supabase.from('assets').select('id,type,no,status,updated_at').order('id'));
+async function fetchRegistryEquipment(withReserve = false) {
+  const columns = 'id,type,no,status,updated_at' + (withReserve ? ',is_center_reserve' : '');
+  return fetchAllPages(() => supabase.from('assets').select(columns).order('id'));
+}
+async function fetchOtherEquipmentReturn(type, number) {
+  const { data, error } = await supabase.rpc('mems_lookup_other_return', {
+    p_type: type, p_number: normalizeMachineNo(number)
+  });
+  if (error) throw error;
+  return data?.[0] || null;
 }
 async function saveEquipmentBatch(mode, items, ward, name, options = {}) {
-  const payload = { mode, items: items.map(i => ({ equipment: i.equipment, number: normalizeMachineNo(i.number ?? i.equipmentNumber) })),
+  const payload = { mode, items: items.map(i => ({ equipment: i.equipment, number: normalizeMachineNo(i.number ?? i.equipmentNumber),
+      ...(mode === 'return' && i.returnFromRecordId ? { returnFromRecordId: i.returnFromRecordId } : {}) })),
     ward, name, shift: options.shift || null, timestamp: options.timestamp || null, unreturned: options.unreturned || [] };
   const { data, error } = await supabase.rpc('mems_equipment_batch', { request_id: options.requestId, payload });
   if (error) throw error;
