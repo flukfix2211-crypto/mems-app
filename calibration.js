@@ -70,7 +70,7 @@
     form.inert = true;
     try {
       const storeDraft = () => {
-        const serialized = JSON.stringify(snapshotCalibrationForm());
+        const serialized = JSON.stringify({ ...snapshotCalibrationForm(), savedAt: new Date().toISOString() });
         localStorage.setItem(key, serialized);
         if (localStorage.getItem(key) !== serialized) throw new Error("Draft storage readback failed");
         const restored = readInfusionDraft(tool);
@@ -119,6 +119,14 @@
     ? formatter.format(Math.abs(value) < 0.00005 ? 0 : value) : "—";
   const dateLabel = date => new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeZone: "UTC" })
     .format(new Date(date + "T00:00:00Z"));
+  const savedAtFormatter = new Intl.DateTimeFormat("th-TH", {
+    dateStyle: "short", timeStyle: "short", timeZone: "Asia/Bangkok", hourCycle: "h23"
+  });
+  function savedAtLabel(value) {
+    if (typeof value !== "string" || !value) return "";
+    const stamp = new Date(value);
+    return Number.isFinite(stamp.getTime()) ? savedAtFormatter.format(stamp) + " น." : "";
+  }
   const standardTable = "mems_calibration_standard_equipment";
   const nibpStandard = "Vital sign simulator · S/N 3240040 · รหัส MMP-0061-26";
   const workbookStandards = {
@@ -660,6 +668,9 @@
     if (!tool) return;
     outcomeTool = tool;
     get("calOutcomeTool").textContent = tool.name + " · ID " + tool.tool_code;
+    const savedAt = savedAtLabel(tool.outcome_updated_at);
+    get("calOutcomeSavedAt").textContent = savedAt ? "บันทึกสถานะล่าสุด " + savedAt : "";
+    get("calOutcomeSavedAt").hidden = !savedAt;
     get("calOutcomeKind").value = outcomeLabel(tool) ? tool.outcome_status : "";
     get("calOutcomeReason").value = tool.outcome_reason || "";
     get("calOutcomeStatus").textContent = "";
@@ -756,7 +767,8 @@
       ["หน่วยงาน", tool.department], ["ประเภทเครื่องมือ", typeNames[tool.method]],
       ["ยี่ห้อ", tool.manufacturer], ["รุ่น", tool.model], ["S/N", tool.serial_number],
       ...queueCertificateDetails(tool),
-      ...(outcomeLabel(tool) ? [["สถานะ", outcomeLabel(tool)], ["เหตุผล", tool.outcome_reason]] : []),
+      ...(outcomeLabel(tool) ? [["สถานะ", outcomeLabel(tool)], ["เหตุผล", tool.outcome_reason],
+        ...(savedAtLabel(tool.outcome_updated_at) ? [["บันทึกสถานะล่าสุด", savedAtLabel(tool.outcome_updated_at)]] : [])] : []),
     ]) {
       const term = document.createElement("dt");
       const description = document.createElement("dd");
@@ -845,6 +857,13 @@
           badge.className = "queue-outcome";
           badge.textContent = [outcomeLabel(tool), tool.outcome_reason].filter(Boolean).join(" · ");
           details.append(badge);
+          const savedAt = savedAtLabel(tool.outcome_updated_at);
+          if (savedAt) {
+            const time = document.createElement("span");
+            time.className = "queue-saved-at";
+            time.textContent = "บันทึกสถานะล่าสุด " + savedAt;
+            details.append(time);
+          }
         }
         const button = document.createElement("button");
         button.type = "button";
@@ -1217,7 +1236,7 @@
         if ((criteria.from && (!date || date < criteria.from)) || (criteria.until && (!date || date > criteria.until))
             || !search.matches({equipment:type, identifiers:[tool.tool_code,tool.inventory_no,tool.serial_number,certificate],
               text:[tool.name,tool.department,tool.manufacturer,tool.model]})) return [];
-        return [{tool,type,certificate,date}];
+        return [{tool,type,certificate,date,savedAt:draft.savedAt}];
       });
       if (!matching.length) continue;
       // A final save can succeed even if clearing local storage fails. Do not
@@ -1230,7 +1249,7 @@
     }
     if (request !== historyRequest || get("calHistory").hidden || !drafts.length) return;
     drafts.sort((left,right) => (criteria.ascending ? 1 : -1) * left.date.localeCompare(right.date));
-    get("calHistoryDraftList").replaceChildren(...drafts.map(({tool,type,certificate}) => {
+    get("calHistoryDraftList").replaceChildren(...drafts.map(({tool,type,certificate,savedAt}) => {
       const row = document.createElement("li");
       const label = document.createElement("strong");
       label.textContent = [type,"ID " + tool.tool_code,tool.department,certificate && "เลขร่าง " + certificate].filter(Boolean).join(" · ");
@@ -1248,7 +1267,11 @@
         }
         await openForm(tool);
       }, button));
-      row.append(label,CalStudio.progressBadge(false),button);
+      const stamp = document.createElement("span");
+      stamp.className = "cal-draft-saved-at";
+      const time = savedAtLabel(savedAt);
+      stamp.textContent = time ? "บันทึกแบบร่าง " + time : "ไม่ทราบเวลาบันทึกแบบร่าง";
+      row.append(label,CalStudio.progressBadge(false),stamp,button);
       return row;
     }));
     get("calHistoryDrafts").hidden = false;
@@ -1270,7 +1293,7 @@
       console.warn("โหลดแบบร่างในประวัติไม่สำเร็จ", error);
     });
     const { data, count: total, error } = await historyQuery(
-      "id,folder_id,calibrated_on,certificate_no,department,equipment_type,asset_snapshot,method,measurements", { count: "exact" }, criteria
+      "id,folder_id,calibrated_on,certificate_no,department,equipment_type,asset_snapshot,method,measurements,created_at", { count: "exact" }, criteria
     ).range(page * pageSize, (page + 1) * pageSize - 1);
     if (request !== historyRequest) return;
     if (error) {
@@ -1282,7 +1305,7 @@
     historyRows = data;
     get("calCount").textContent = count ? "หน้า " + (page + 1) + " · " + count + " รายการ" : "ไม่พบรายการสอบเทียบ";
     get("calList").replaceChildren(...data.map(row => CalStudio.renderRow(row,
-      dateLabel(row.calibrated_on), trashButton("record", row.id, row.certificate_no), calibrationProgress(row))));
+      dateLabel(row.calibrated_on), trashButton("record", row.id, row.certificate_no), calibrationProgress(row), savedAtLabel(row.created_at))));
     get("calPrev").disabled = page === 0;
     get("calNext").disabled = (page + 1) * pageSize >= count;
     get("calPrintFiltered").disabled = !count;

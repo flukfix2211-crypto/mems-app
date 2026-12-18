@@ -1,0 +1,48 @@
+/* Match the main MEMs shell. Keep calibration layout, controls and print styles. */
+@media screen {
+  body.mems-calibration {
+    --ink:var(--mems-text);
+    --muted:#516879;
+    --line:var(--mems-line);
+    --brand:#216579;
+    --light:#edf4f7;
+    background:var(--mems-bg)!important;
+  }
+
+  body.mems-calibration > header.studio-head,
+  body.mems-calibration.mems-has-site-footer > header.studio-head {
+    background:var(--mems-brand)!important;
+    color:#fff!important;
+    border-bottom-color:#397283!important;
+    box-shadow:inset 0 -2px #216579;
+  }
+
+  .mems-calibration .studio-head :is(.studio-home,#memsUserBadge,#memsUserBadge a) {
+    color:#fff!important;
+  }
+
+  .mems-calibration .studio-head :is(.studio-home b,#calLocation) { color:#d3e7ee; }
+  .mems-calibration #calLocation { border-color:#62798a; }
+  .mems-calibration .studio-head #calMenu { color:#e6f4f7; }
+  .mems-calibration .studio-head #calMenu:hover { background:#254963; }
+  .mems-calibration .studio-head :is(button,a):focus-visible {
+    outline:3px solid #72d7d2!important;
+    outline-offset:3px;
+  }
+
+  .mems-calibration #calNav .brand img {
+    width:37px;height:37px;object-fit:contain;flex:none;
+    background:white;border:1px solid var(--line);border-radius:9px;padding:3px;
+  }
+  .mems-calibration #calNav .sky svg {fill:#f1f6f9;stroke:#b4ceda}
+  .mems-calibration #calNav .sky svg path[fill="#b7cafa"] {fill:#9cbfcb}
+  .mems-calibration #calNav .sky svg path[fill="#e4edff"] {fill:#e4eef3}
+  .mems-calibration #calQueueList h2:before {background:#6b9bab}
+  .mems-calibration #calScopes [aria-pressed=true] em {background:var(--light)}
+  .mems-calibration #calSummary button:first-child {--tone:#216579;--pale:#edf4f7}
+  .mems-calibration #calHistory thead th {background:#f0f5f8!important;color:#405b6b!important}
+
+  .mems-calibration :is(.cal-draft-saved-at,.queue-saved-at,#calOutcomeSavedAt) {
+    font-size:.81rem;color:var(--muted);font-weight:450;overflow-wrap:anywhere;
+  }
+}
