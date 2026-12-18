@@ -123,7 +123,7 @@ function instrumentArt(type) {
   if (/fuge|hematocrit|bath|amalgam|rotator/i.test(type)) return icon("lab");
   return icon("activity");
 }
-function renderRow(row, date, trash) {
+function renderRow(row, date, trash, complete) {
   const tr = document.createElement("tr");
   const a = row.asset_snapshot || {};
   const first = tr.insertCell();
@@ -150,7 +150,7 @@ function renderRow(row, date, trash) {
   edit.textContent = row.certificate_no;
   edit.title = "รายละเอียด / แก้ไข";
   edit.dataset.edit = row.id;
-  tr.insertCell().append(edit);
+  tr.insertCell().append(edit, progressBadge(complete));
   tr.insertCell().textContent = date;
   const pdf = document.createElement("button");
   pdf.type = "button";
@@ -166,5 +166,12 @@ function renderRow(row, date, trash) {
   };
   return tr;
 }
-return { summary, scopeChanged, renderRow, instrumentArt };
+function progressBadge(complete) {
+  const badge = document.createElement("span");
+  badge.className = "studio-progress" + (complete ? " complete" : "");
+  badge.textContent = complete ? "สำเร็จ" : "ยังดำเนินการไม่เสร็จ";
+  badge.title = complete ? "ค่าที่ต้องใช้กรอกครบ ไม่ได้หมายความว่าผลผ่านเกณฑ์" : "แบบร่างหรือค่าที่ต้องใช้ยังไม่ครบ";
+  return badge;
+}
+return { summary, scopeChanged, renderRow, instrumentArt, progressBadge };
 })();

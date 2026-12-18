@@ -127,6 +127,17 @@ const fakeDb = `
 
     const draftCer = await page.locator('#calCertificate').inputValue();
     await page.reload();
+    await page.locator('#calHistoryDrafts').waitFor();
+    assert.match(await page.locator('#calHistoryDraftList').innerText(), /TEST-A.*ยังดำเนินการไม่เสร็จ/s);
+    assert.equal(await page.locator('#calList tr').count(),0);
+    await page.fill('#calHistorySearch','TEST-B');
+    await page.locator('#calHistoryDrafts').waitFor({state:'hidden'});
+    await page.fill('#calHistorySearch','TEST-A');
+    await page.locator('#calHistoryDrafts').waitFor();
+    await page.locator('#calHistoryDraftList button').click();
+    await page.locator('#calForm').waitFor({state:'visible'});
+    assert.equal(await field(2).inputValue(),'0');
+    assert.equal(await field(4).inputValue(),'');
     await page.locator('#calQueueTab').click();
     await page.getByText('มีแบบร่าง', { exact: true }).waitFor();
     const draftCard = page.locator('.cal-discover-item').filter({has:page.locator('[data-tool-id="pump-a"]')});
@@ -143,6 +154,8 @@ const fakeDb = `
 
     await page.evaluate(() => sessionStorage.setItem('account', 'account-b'));
     await page.reload();
+    await page.locator('#calWorkspace').waitFor({state:'visible'});
+    assert.equal(await page.locator('#calHistoryDrafts').isVisible(),false);
     await open('pump-a');
     assert.equal(await field(2).inputValue(), '');
     await open('thermometer');
