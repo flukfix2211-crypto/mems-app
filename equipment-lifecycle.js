@@ -58,6 +58,7 @@ function memsConfirmUnreturnedEquipment(items) {
     selected = new Map(),
     version = 0;
   let returnType = null;
+  let otherReturnOpen = false;
   let confirmingReturn = false;
   let saving = false,
     retry = null;
@@ -118,7 +119,7 @@ function memsConfirmUnreturnedEquipment(items) {
   }
   async function refresh() {
     const results = await Promise.all([
-      fetchRegistryEquipment(),
+      fetchRegistryEquipment(!isPrepare),
       fetchEquipmentStatus(),
       fetchPreparedList(),
       fetchPreparationWards(),
@@ -327,6 +328,143 @@ function memsConfirmUnreturnedEquipment(items) {
     document.querySelector(".equip-grid").closest(".card").style.display =
       "none";
   }
+  function returnWard() {
+    return $("wardSel").value === "อื่นๆ โปรดระบุชื่อตึก"
+      ? $("otherWard").value.trim() : $("wardSel").value;
+  }
+  // Only Infusion Pump has explicit center/ward classification in the registry.
+  function regularReturnList(ward) {
+    const infusion = new Map();
+    for (const asset of registry) {
+      if (memsTypeKey(asset.type) !== "infusion pump") continue;
+      const number = normalizeMachineNo(asset.no);
+      infusion.set(number, !infusion.has(number) && asset.is_center_reserve === true);
+    }
+    return status.filter(item => memsCanReturnEquipment(item, ward) &&
+      (memsTypeKey(item.equipment) !== "infusion pump" ||
+       infusion.get(normalizeMachineNo(item.number)) === true));
+  }
+  function otherReturnLabel(item, ward) {
+    return item.equipment + " No. " + item.number +
+      " · ยืมโดย " + (item.originalWard || "ไม่ทราบวอร์ด") +
+      (item.ward && item.ward !== item.originalWard ? " · วอร์ดที่ถือเครื่องล่าสุด " + item.ward : "") +
+      " · คืนโดย " + ward;
+  }
+  function renderOtherReturn(el) {
+    const details = document.createElement("details");
+    details.className = "lifecycle-other-return";
+    details.open = otherReturnOpen;
+    details.addEventListener("toggle", () => {
+      if (details.isConnected) otherReturnOpen = details.open;
+    });
+    const summary = document.createElement("summary");
+    summary.textContent = "คืนหมายเลขอื่น";
+    const hint = document.createElement("p");
+    hint.textContent = "ใช้กับเครื่องที่ไม่แสดงในรายการ รวมถึงเครื่องที่วอร์ดอื่นยืมอยู่";
+    const form = document.createElement("form");
+    form.className = "lifecycle-other-return-fields";
+    const typeLabel = document.createElement("label");
+    typeLabel.textContent = "ประเภทเครื่อง";
+    const type = document.createElement("select");
+    type.className = "field";
+    type.setAttribute("aria-label", "ประเภทเครื่อง");
+    type.required = true;
+    const labels = new Map();
+    for (const asset of registry) {
+      const k = memsTypeKey(asset.type);
+      if (k && !labels.has(k)) labels.set(k, asset.type);
+    }
+    type.add(new Option("เลือกประเภทเครื่อง", ""));
+    for (const label of [...labels.values()].sort((a, b) => a.localeCompare(b, "th"))) {
+      type.add(new Option(label, label));
+    }
+    if (labels.has(returnType)) type.value = labels.get(returnType);
+    const numberLabel = document.createElement("label");
+    numberLabel.textContent = "หมายเลขเครื่อง (No.)";
+    const number = document.createElement("input");
+    number.className = "field";
+    number.setAttribute("aria-label", "หมายเลขเครื่อง (No.)");
+    number.required = true;
+    number.maxLength = 24;
+    number.placeholder = "เช่น 23";
+    number.autocomplete = "off";
+    number.inputMode = "numeric";
+    typeLabel.append(type);
+    numberLabel.append(number);
+    const search = document.createElement("button");
+    search.type = "submit";
+    search.className = "equip-chip";
+    search.textContent = "ค้นหาเครื่อง";
+    const resultText = document.createElement("p");
+    resultText.setAttribute("role", "status");
+    const resultActions = document.createElement("div");
+    const clearResult = () => {
+      resultText.textContent = "";
+      resultActions.replaceChildren();
+    };
+    type.addEventListener("change", clearResult);
+    number.addEventListener("input", clearResult);
+    form.append(typeLabel, numberLabel, search);
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (saving || search.disabled) return;
+      clearResult();
+      const ward = returnWard(), requestedType = type.value, requestedNo = number.value;
+      if (!ward) { resultText.textContent = "กรุณาระบุวอร์ดที่นำเครื่องมาคืน"; return; }
+      if (!/^-?\d{1,10}$/.test(requestedNo.trim())) {
+        resultText.textContent = "กรุณากรอกหมายเลขเครื่องตามทะเบียน";
+        return;
+      }
+      const current = () => details.isConnected && S.action === "return" &&
+        returnWard() === ward && type.value === requestedType && number.value === requestedNo;
+      search.disabled = true;
+      resultText.textContent = "กำลังค้นหา…";
+      try {
+        const row = await fetchOtherEquipmentReturn(requestedType, requestedNo);
+        if (!current()) { if (details.isConnected) clearResult(); return; }
+        if (!row) {
+          resultText.textContent = "ไม่พบเครื่องหมายเลขนี้ที่ยังยืมอยู่ กรุณาตรวจประเภทและหมายเลข";
+          return;
+        }
+        const item = { equipment: row.equipment, number: row.number, ward: row.holding_ward,
+          originalWard: row.borrowing_ward, returnFromRecordId: row.record_id };
+        resultText.textContent = otherReturnLabel(item, ward);
+        if (selected.has(key(item))) {
+          resultText.textContent += " · เลือกไว้แล้ว";
+          return;
+        }
+        const pick = button("เลือกคืนเครื่องนี้", () => {
+          if (!current() || saving || selected.has(key(item))) return;
+          otherReturnOpen = true;
+          toggle(item, renderWard);
+          $("otherReturnSelected")?.focus();
+        });
+        resultActions.append(pick);
+      } catch (e) {
+        if (current()) resultText.textContent = e.message || "ค้นหาไม่สำเร็จ กรุณาลองใหม่";
+      } finally {
+        search.disabled = false;
+      }
+    };
+    details.append(summary, hint, form, resultText, resultActions);
+    const manual = [...selected.values()].filter(item => item.returnFromRecordId);
+    if (manual.length) {
+      const list = document.createElement("ul");
+      list.id = "otherReturnSelected";
+      list.tabIndex = -1;
+      for (const item of manual) {
+        const li = document.createElement("li");
+        const label = document.createElement("span");
+        label.textContent = otherReturnLabel(item, returnWard());
+        const remove = button("เอาออก", () => toggle(item, renderWard));
+        remove.setAttribute("aria-label", "เอา " + item.equipment + " No. " + item.number + " ออกจากรายการคืน");
+        li.append(label, remove);
+        list.append(li);
+      }
+      details.append(list);
+    }
+    el.append(details);
+  }
   function renderWard() {
     hideManual();
     const el = $("preparedBanner"),
@@ -338,7 +476,7 @@ function memsConfirmUnreturnedEquipment(items) {
     const source =
       S.action === "borrow"
         ? prepared.filter((p) => p.ward === ward)
-        : status.filter((s) => memsCanReturnEquipment(s, ward));
+        : regularReturnList(ward);
     const title = document.createElement("h3");
     title.textContent =
       S.action === "borrow"
@@ -350,7 +488,7 @@ function memsConfirmUnreturnedEquipment(items) {
       p.textContent =
         S.action === "borrow"
           ? "หน่วยงานนี้ยังไม่มีเครื่องที่เตรียมไว้"
-          : "หน่วยงานนี้ไม่มีเครื่องที่กำลังยืม";
+          : "ไม่มีเครื่องในรายการคืนปกติ หากมีเครื่องมาคืนให้ใช้ “คืนหมายเลขอื่น”";
       el.append(p);
     }
     const returnLabels = new Map();
@@ -441,6 +579,7 @@ function memsConfirmUnreturnedEquipment(items) {
         } else group.append(b);
       });
     });
+    if (S.action === "return") renderOtherReturn(el);
     const info = document.createElement("p");
     info.textContent = "เลือกแล้ว " + selected.size + " เครื่อง";
     el.append(info);
@@ -459,7 +598,7 @@ function memsConfirmUnreturnedEquipment(items) {
     b.disabled = true;
     const signature = JSON.stringify({
       mode,
-      items: items.map((i) => ({ equipment: i.equipment, number: i.number })),
+      items: items.map((i) => ({ equipment: i.equipment, number: i.number, returnFromRecordId: i.returnFromRecordId })),
       ward,
       name,
       options,
@@ -473,6 +612,7 @@ function memsConfirmUnreturnedEquipment(items) {
       }));
       retry = null;
       selected.clear();
+      otherReturnOpen = false;
       if (isPrepare) {
         memsResetPrepareQrBatch();
         resetPrepareForm();
@@ -648,6 +788,7 @@ function memsConfirmUnreturnedEquipment(items) {
     };
     setAction = function (a) {
       returnType = null;
+      otherReturnOpen = false;
       selected.clear();
       selectedPrepared.clear();
       retry = null;
@@ -656,6 +797,7 @@ function memsConfirmUnreturnedEquipment(items) {
     };
     onWardChange = async function (sel) {
       returnType = null;
+      otherReturnOpen = false;
       selected.clear();
       selectedPrepared.clear();
       c2SelectedNums.clear();
@@ -672,6 +814,12 @@ function memsConfirmUnreturnedEquipment(items) {
         error(e);
       }
     };
+    $("otherWard").addEventListener("change", () => {
+      if (S.action !== "return" || $("wardSel").value !== "อื่นๆ โปรดระบุชื่อตึก") return;
+      selected.clear();
+      retry = null;
+      renderWard();
+    });
     renderPreparedBanner = renderWard;
     filterEquipButtons = hideManual;
     window.handleSubmit = async () => {
