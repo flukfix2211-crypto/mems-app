@@ -1062,12 +1062,9 @@
     button.setAttribute("aria-label", "ย้ายลงถังขยะ " + label);
     button.addEventListener("click", guarded(async () => {
       const details = kind === "tool" ? " ประวัติสอบเทียบของเครื่องนี้จะย้ายไปด้วย" : "";
-      if (!window.confirm("ย้าย " + label + " ลงถังขยะหรือไม่?" + details + " กู้คืนได้ภายใน 30 วัน")) return;
+      if (!window.confirm("ย้าย " + label + " ลงถังขยะหรือไม่?" + details + " กู้คืนได้โดยไม่หมดอายุ")) return;
       await changeTrash(kind, id, false);
       if (kind === "tool") {
-        metadataDrafts.delete(id);
-        const trashedTool = registeredTools.find(item => item.id === id);
-        removeInfusionDraft(trashedTool);
         if (activeTool?.id === id) activeTool = null;
         registeredTools = registeredTools.filter(item => item.id !== id);
         registeredPage = 0;
@@ -1076,7 +1073,7 @@
         page = 0;
         await loadHistory();
       }
-      notify("ย้ายลงถังขยะแล้ว กู้คืนได้ภายใน 30 วัน");
+      notify("ย้ายลงถังขยะแล้ว กู้คืนได้โดยไม่หมดอายุ");
     }, button));
     return button;
   }
@@ -1089,7 +1086,6 @@
     list.replaceChildren();
     try {
       const items = await fetchAllPages(() => supabase.rpc("mems_list_calibration_trash"));
-      const expiry = new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" });
       for (const item of items) {
         const row = document.createElement("div");
         row.className = "cal-queue-row";
@@ -1098,7 +1094,7 @@
         title.textContent = item.label;
         const detail = document.createElement("p");
         detail.textContent = (item.kind === "tool" ? "ทะเบียนเครื่องมือ" : "ประวัติสอบเทียบ") +
-          " · ครบกำหนด " + expiry.format(new Date(item.expires_at)) +
+          " · ไม่มีการลบถาวรอัตโนมัติ" +
           (item.can_restore ? "" : " · กู้คืนเครื่องมือก่อน");
         content.append(title, detail);
         row.append(content);

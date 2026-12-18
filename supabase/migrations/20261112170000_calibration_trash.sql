@@ -51,8 +51,8 @@ begin
   if p_kind = 'tool' then
     if p_restore then
       update public.mems_calibration_tools set trashed_at = null
-        where id = p_id and trashed_at > v_now - interval '720 hours';
-      if not found then raise exception 'รายการนี้กู้คืนไม่ได้หรือครบ 30 วันแล้ว'; end if;
+        where id = p_id and trashed_at is not null;
+      if not found then raise exception 'รายการนี้ไม่ได้อยู่ในถังขยะ'; end if;
       update public.mems_calibrations set trashed_at = null, trashed_with_tool = false
         where tool_id = p_id and trashed_with_tool;
     else
@@ -66,8 +66,8 @@ begin
     raise exception 'กรุณากู้คืนเครื่องมือจากถังขยะก่อน';
   elsif p_restore then
     update public.mems_calibrations set trashed_at = null
-      where id = p_id and trashed_at > v_now - interval '720 hours' and not trashed_with_tool;
-    if not found then raise exception 'รายการนี้กู้คืนไม่ได้หรือครบ 30 วันแล้ว'; end if;
+      where id = p_id and trashed_at is not null and not trashed_with_tool;
+    if not found then raise exception 'รายการนี้ไม่ได้อยู่ในถังขยะ'; end if;
   else
     update public.mems_calibrations set trashed_at = v_now where id = p_id and trashed_at is null;
     if not found then raise exception 'รายการนี้อยู่ในถังขยะแล้ว'; end if;
@@ -84,14 +84,14 @@ begin
   end if;
   return query
     select 'tool'::text, t.id, t.name || ' · ID ' || t.tool_code || ' · ' || t.department,
-      t.trashed_at + interval '720 hours', true
-    from public.mems_calibration_tools t where t.trashed_at > now() - interval '720 hours'
+      null::timestamptz, true
+    from public.mems_calibration_tools t where t.trashed_at is not null
     union all
     select 'record'::text, c.id, c.certificate_no || ' · ' || c.equipment_type || ' · ' || c.department,
-      c.trashed_at + interval '720 hours', t.trashed_at is null
+      null::timestamptz, t.trashed_at is null
     from public.mems_calibrations c join public.mems_calibration_tools t on t.id = c.tool_id
-    where c.trashed_at > now() - interval '720 hours'
-    order by 4, 2;
+    where c.trashed_at is not null
+    order by 1, 2;
 end;
 $$;
 
@@ -109,11 +109,6 @@ revoke all on function private.change_calibration_trash(text, uuid, boolean), pr
 grant execute on function private.change_calibration_trash(text, uuid, boolean), private.list_calibration_trash(),
   public.mems_change_calibration_trash(text, uuid, boolean), public.mems_list_calibration_trash() to authenticated;
 
-create extension if not exists pg_cron;
-select cron.schedule('mems-calibration-trash-purge', '17 * * * *', $job$
-  delete from public.mems_calibrations where trashed_at <= now() - interval '720 hours';
-  delete from public.mems_calibration_tools t where t.trashed_at <= now() - interval '720 hours'
-    and not exists (select 1 from public.mems_calibrations c where c.tool_id = t.id);
-$job$);
+-- Calibration trash is recoverable without expiry; no scheduled purge.
 
 commit;
