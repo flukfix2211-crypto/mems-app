@@ -164,7 +164,7 @@
   #calScopes{padding:0 12px;gap:15px}
   #calWorkspace #calScopes button{font-size:.85rem;height:51px}
   #calFilters{padding:13px;gap:8px}
-  #calFilters select{padding:0 6px;font-size:.84rem}
+  #calFilters select{padding:0 6px;font-size:.84rem;flex:1 1 40%}
   #calWorkspace #calDates{font-size:0;gap:0;padding:0 10px}
   #calFilters #calHistoryScope{flex-basis:100%}
   #calHistory tbody tr{padding:13px;gap:6px}

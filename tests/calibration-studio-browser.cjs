@@ -102,6 +102,19 @@ const rows = ["Infusion Pump", "Defibrillator", "Digital Blood Pressure", "Syrin
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth), "page overflow at "+width);
       assert(await page.locator("#calHistoryScroll").evaluate(el=>el.scrollWidth<=el.clientWidth+1),"history overflow at "+width);
     }
+    const sorted = async action => {
+      const request = page.waitForRequest(req=>/mems_calibrations\?.*limit=30/.test(req.url()));
+      await action();
+      return new URL((await request).url()).searchParams.get("order");
+    };
+    await page.setViewportSize({width:1440,height:900});
+    assert.equal(await sorted(()=>page.selectOption("#calHistorySort","type")),"equipment_type.asc,calibrated_on.desc,id.desc");
+    assert.equal(await page.locator("#calTypeHeading").getAttribute("aria-sort"),"ascending");
+    assert.equal(await sorted(()=>page.click("#calSort")),"calibrated_on.desc,id.desc");
+    assert.equal(await page.inputValue("#calHistorySort"),"newest");
+    assert.equal(await sorted(()=>page.click("#calSort")),"calibrated_on.asc,id.desc");
+    assert.equal(await sorted(()=>page.selectOption("#calHistorySort","newest")),"calibrated_on.desc,id.desc");
+    await page.setViewportSize({width:390,height:900});
     await page.click('#calScopes [data-scope="annual"]');
     await page.locator("#calList tr").nth(1).waitFor();
     assert.equal(await page.locator("#calList tr").count(),2);
