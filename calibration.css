@@ -980,6 +980,7 @@ button.cal-back {
   #calForm #sheets tr[data-row]:focus-within {background:#f3f6ff}
   #calForm #sheets td {display:block;border:0;padding:0}
   #calForm #sheets td::before {content:attr(data-label);display:block;font-size:.76rem;font-weight:490;color:var(--muted);margin-bottom:4px}
+  #calForm #sheets td.no-remove {display:none}
   #calForm #sheets td.calc {padding:6px 2px;border-radius:7px}
   #calForm #sheets td.calc:before {color:#36746e;margin-bottom:0}
   #calForm #sheets td.calc[data-output=standard] {grid-column:1}
