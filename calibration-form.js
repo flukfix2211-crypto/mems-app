@@ -51,15 +51,17 @@ const calibrationPresets = {
   "infant-incubator": [[33, 35], [35, 37], [60, 80]],
   "infant-warmer": [[33, 35, 37]],
   "patient-monitor": [null, null, null, [30, 60, 120], [98, 94, 90]],
-  "pulse-oxymeter": [[98, 95, 94, 90], [160, 150, 120, 80]],
+  "pulse-oxymeter": [[98, 94, 90], [160, 120, 80]],
   doptone: [[60, 120, 180, 210]],
   "fetal-monitor": [[60, 120, 180, 210]],
   amalgamator: [[4500]],
   traction: [[20, 30, 40, 50]]
 };
 const alternateEnergy = [10, 20, 50, 100, 150, 200, 270];
+// Custom points are appended after the preset, so only the leading rows need to match.
 function matchesSettings(rows, points) {
-  return points?.length === rows.length && rows.every((row, i) => row[1] === String(points[i]));
+  return Boolean(points) && points.length <= rows.length &&
+    points.every((point, i) => rows[i][1] === String(point));
 }
 
 const formatter = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 });
@@ -113,25 +115,29 @@ function render() {
     const energy = device.value === "defibrillator" && i === 0;
     const alternate = energy && matchesSettings(rows, alternateEnergy);
     const preset = alternate || matchesSettings(rows, calibrationPresets[device.value]?.[i]);
-    const fixed = preset || usesNibpWorkbook(device.value, i);
+    const points = alternate ? alternateEnergy
+      : fixedSetpoints[device.value]?.[i] ?? calibrationPresets[device.value]?.[i];
+    const lockedCount = matchesSettings(rows, points) ? points.length : 0;
+    const removable = rows.length > lockedCount;
     const switchEnergy = energy && preset
       ? '<button type="button" data-energy>เปลี่ยนชุดเป็น ' + (alternate ? 360 : 270) + ' J</button>' : "";
     const body = rows.map((row, index) => {
+      const fixed = index < lockedCount;
       const cells = entryColumns.map(({ label, index: col }) =>
         '<td data-label="' + label + '"><input type="number" inputmode="decimal" step="any" placeholder="—" aria-label="' +
         label + ' จุดที่ ' + (index + 1) + '" data-col="' + col + '" value="' +
         escapeValue(row[col]) + '"' + (col === 0 || (fixed && col === 1) ? ' readonly tabindex="-1"' : "") + '></td>').join("");
       return '<tr data-row="' + index + '">' + cells +
         outputColumns.map((key, j) => '<td class="calc" data-label="' + resultLabels[j] + '" data-output="' + key + '">—</td>').join("") +
-        (fixed ? "" : '<td><button type="button" class="remove" data-remove="' + index +
+        (!removable ? "" : fixed ? '<td class="no-remove"></td>' : '<td><button type="button" class="remove" data-remove="' + index +
         '" aria-label="ลบจุดที่ ' + (index + 1) + '">×</button></td>') + '</tr>';
     }).join("");
-    return '<section class="sheet" data-sheet="' + i + '"><div class="section-head"><h3>' +
+    return '<section class="sheet" data-sheet="' + i + '"' + (lockedCount ? ' data-preset' : '') + '><div class="section-head"><h3>' +
       config.title + (config.optional ? ' (ไม่บังคับ)' : '') + '</h3>' + switchEnergy + '<label class="unit">หน่วย <input data-unit maxlength="12" value="' +
       escapeValue(unit) + '"></label></div><div class="scroll"><table aria-label="' +
-      config.title + '"><thead>' + (preset ? tableHeader.replace("ค่า STD", "UUC Setting") : tableHeader) + (fixed ? "" : '<th scope="col" rowspan="2">ลบ</th>') +
+      config.title + '"><thead>' + (preset ? tableHeader.replace("ค่า STD", "UUC Setting") : tableHeader) + (removable ? '<th scope="col" rowspan="2">ลบ</th>' : "") +
       '</tr>' + resultHeader + '</thead><tbody>' + body + '</tbody></table></div>' +
-      (fixed ? '' : '<button type="button" class="add" data-add>+ เพิ่มจุดทดสอบ</button>') + '</section>';
+      '<button type="button" class="add" data-add>+ เพิ่มค่าเอง</button></section>';
   }).join("");
 
   const manualBudgets = devices[device.value].map((config, i) =>
@@ -270,7 +276,8 @@ sheets.addEventListener("keydown", event => {
   const sheet = event.target.closest("[data-sheet]");
   const inputs = Array.from(sheet.querySelectorAll("[data-col]:not([readonly])"));
   const next = inputs[inputs.indexOf(event.target) + 1];
-  (next ?? sheet.querySelector("[data-add]") ??
+  // Preset tables continue to the next parameter so Enter does not add an unwanted point.
+  (next ?? (sheet.hasAttribute("data-preset") ? null : sheet.querySelector("[data-add]")) ??
     sheet.nextElementSibling?.querySelector("[data-col]:not([readonly])"))?.focus();
 });
 
@@ -286,7 +293,8 @@ sheets.addEventListener("click", event => {
       return;
     }
     const points = matchesSettings(rows, alternateEnergy) ? calibrationPresets.defibrillator[0] : alternateEnergy;
-    state.rows = points.map((point, i) => blankMeasurementRow(i + 1, point));
+    const custom = rows.slice(points.length).map(row => row[1]);
+    state.rows = [...points, ...custom].map((point, i) => blankMeasurementRow(i + 1, point));
     render();
     return;
   }
