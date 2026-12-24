@@ -76,3 +76,14 @@ test("saved pulse oximeter records with old points keep them and let the user re
   assert.equal(state[0].rows.length, 4);
   assert.equal(html.match(/data-remove=/g).length, 8);
 });
+
+test("scales start above zero and old records can remove their zero point", () => {
+  const open = form();
+  const points = method => open(method).state[0].rows.map(row => +row[1]);
+  assert.deepEqual(points("weight-adult"), [20,40,60,80]);
+  assert.deepEqual(points("weight-neo"), [1000,2000,3000,4000,5000,8000]);
+  assert.deepEqual(points("analytical-balance"), [5,10,20,40,50,100,150,200]);
+  const { state, html } = open.tools.render("weight-adult", false, [[0,20,40,60,80]]);
+  assert.equal(state[0].rows.length, 5);
+  assert.equal(html.match(/data-remove=/g).length, 5);
+});
