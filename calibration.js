@@ -1153,7 +1153,6 @@
 
   // History browsing is independent of the active registration folder.
   let historyScope = "all";
-  let ascending = false;
   let summaryRequest = 0;
   async function refreshSummary() {
     const request = ++summaryRequest;
@@ -1181,8 +1180,9 @@
   }
 
   function historyQuery(columns, options, criteria) {
-    let query = supabase.from("mems_calibrations").select(columns, options)
-      .order("calibrated_on", { ascending: criteria.ascending }).order("id", { ascending: false });
+    let query = supabase.from("mems_calibrations").select(columns, options);
+    if (criteria.sort === "type") query = query.order("equipment_type", { ascending: true });
+    query = query.order("calibrated_on", { ascending: criteria.sort === "oldest" }).order("id", { ascending: false });
     if (criteria.scope === "general") query = query.is("folder_id", null);
     if (criteria.scope === "annual") query = criteria.folder
       ? query.eq("folder_id", criteria.folder) : query.not("folder_id", "is", null);
@@ -1248,7 +1248,7 @@
       drafts.push(...matching.filter(item => !finalKeys.has(JSON.stringify([item.tool.id,item.certificate]))));
     }
     if (request !== historyRequest || get("calHistory").hidden || !drafts.length) return;
-    drafts.sort((left,right) => (criteria.ascending ? 1 : -1) * left.date.localeCompare(right.date));
+    drafts.sort((left,right) => (criteria.sort === "oldest" ? 1 : -1) * left.date.localeCompare(right.date));
     get("calHistoryDraftList").replaceChildren(...drafts.map(({tool,type,certificate,savedAt}) => {
       const row = document.createElement("li");
       const label = document.createElement("strong");
@@ -1679,7 +1679,7 @@
       throw new Error("วันที่เริ่มต้นต้องไม่เกินวันที่สิ้นสุด");
     }
     filters = {
-      scope: historyScope, folder: get("calHistoryScope").value, from, until, ascending,
+      scope: historyScope, folder: get("calHistoryScope").value, from, until, sort: get("calHistorySort").value,
       department: get("calFilterDepartment").value,
       equipmentType: get("calFilterType").value,
       search: get("calHistorySearch").value.trim()
@@ -1725,9 +1725,18 @@
     get("calDates").setAttribute("aria-expanded", String(!range.hidden));
   };
   get("calResetFilters").onclick = guarded(() => { resetHistoryFilters(); return applyFilters(); });
+  function setHistorySort(value) {
+    get("calHistorySort").value = value;
+    get("calSort").parentElement.setAttribute("aria-sort",
+      { newest: "descending", oldest: "ascending" }[value] || "none");
+    get("calTypeHeading").setAttribute("aria-sort", value === "type" ? "ascending" : "none");
+  }
+  get("calHistorySort").addEventListener("change", guarded(event => {
+    setHistorySort(event.target.value);
+    return applyFilters();
+  }));
   get("calSort").onclick = guarded(() => {
-    ascending = !ascending;
-    get("calSort").parentElement.setAttribute("aria-sort", ascending ? "ascending" : "descending");
+    setHistorySort(get("calHistorySort").value === "newest" ? "oldest" : "newest");
     return applyFilters();
   });
 
@@ -1823,8 +1832,7 @@
     if (!wasEditing) {
       resetHistoryFilters();
       historyScope = selectedFolder() ? "annual" : "general";
-      ascending = false;
-      get("calSort").parentElement.setAttribute("aria-sort", "descending");
+      setHistorySort("newest");
     }
     notify(wasEditing ? "แก้ไขรายการสอบเทียบแล้ว" : "บันทึกผลสอบเทียบแล้ว");
     try {
