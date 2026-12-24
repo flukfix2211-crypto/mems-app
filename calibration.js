@@ -106,6 +106,7 @@
   let page = 0;
   let count = 0;
   let filters = {};
+  let historySort = { by: "date", ascending: false };
   let pending;
   let historyRequest = 0;
   let historyRows = [];
@@ -1181,8 +1182,8 @@
 
   function historyQuery(columns, options, criteria) {
     let query = supabase.from("mems_calibrations").select(columns, options);
-    if (criteria.sort === "type") query = query.order("equipment_type", { ascending: true });
-    query = query.order("calibrated_on", { ascending: criteria.sort === "oldest" }).order("id", { ascending: false });
+    if (criteria.sort.by === "type") query = query.order("equipment_type", { ascending: criteria.sort.ascending });
+    query = query.order("calibrated_on", { ascending: criteria.sort.by === "date" && criteria.sort.ascending }).order("id", { ascending: false });
     if (criteria.scope === "general") query = query.is("folder_id", null);
     if (criteria.scope === "annual") query = criteria.folder
       ? query.eq("folder_id", criteria.folder) : query.not("folder_id", "is", null);
@@ -1248,7 +1249,7 @@
       drafts.push(...matching.filter(item => !finalKeys.has(JSON.stringify([item.tool.id,item.certificate]))));
     }
     if (request !== historyRequest || get("calHistory").hidden || !drafts.length) return;
-    drafts.sort((left,right) => (criteria.sort === "oldest" ? 1 : -1) * left.date.localeCompare(right.date));
+    drafts.sort((left,right) => (criteria.sort.by === "date" && criteria.sort.ascending ? 1 : -1) * left.date.localeCompare(right.date));
     get("calHistoryDraftList").replaceChildren(...drafts.map(({tool,type,certificate,savedAt}) => {
       const row = document.createElement("li");
       const label = document.createElement("strong");
@@ -1679,7 +1680,7 @@
       throw new Error("วันที่เริ่มต้นต้องไม่เกินวันที่สิ้นสุด");
     }
     filters = {
-      scope: historyScope, folder: get("calHistoryScope").value, from, until, sort: get("calHistorySort").value,
+      scope: historyScope, folder: get("calHistoryScope").value, from, until, sort: historySort,
       department: get("calFilterDepartment").value,
       equipmentType: get("calFilterType").value,
       search: get("calHistorySearch").value.trim()
@@ -1725,20 +1726,82 @@
     get("calDates").setAttribute("aria-expanded", String(!range.hidden));
   };
   get("calResetFilters").onclick = guarded(() => { resetHistoryFilters(); return applyFilters(); });
-  function setHistorySort(value) {
-    get("calHistorySort").value = value;
-    get("calSort").parentElement.setAttribute("aria-sort",
-      { newest: "descending", oldest: "ascending" }[value] || "none");
-    get("calTypeHeading").setAttribute("aria-sort", value === "type" ? "ascending" : "none");
+  // One sort setting shared by the menu, the column headings and the PDF export.
+  function setHistorySort(by, ascending) {
+    historySort = { by, ascending };
+    get("calSortLabel").textContent = "เรียงตาม: " + (by === "type" ? "ประเภทเครื่องมือ" : "วันที่สอบเทียบ");
+    for (const [id, key] of [["calSort", "date"], ["calSortType", "type"]]) {
+      get(id).parentElement.setAttribute("aria-sort",
+        key !== by ? "none" : ascending ? "ascending" : "descending");
+    }
+    for (const item of sortMenuItems()) {
+      const { sortBy, sortDirection } = item.dataset;
+      if (sortDirection) {
+        item.textContent = by === "type" ? (sortDirection === "asc" ? "ก → ฮ / A → Z" : "ฮ → ก / Z → A")
+          : sortDirection === "asc" ? "เก่าสุดก่อน" : "ล่าสุดก่อน";
+      }
+      item.setAttribute("aria-checked", String(sortBy ? sortBy === by : (sortDirection === "asc") === ascending));
+    }
   }
-  get("calHistorySort").addEventListener("change", guarded(event => {
-    setHistorySort(event.target.value);
+  function sortMenuItems() {
+    return [...get("calSortMenu").querySelectorAll("button")];
+  }
+  function openSortMenu(x, y) {
+    const menu = get("calSortMenu");
+    menu.hidden = false;
+    menu.style.left = Math.max(8, Math.min(x, document.documentElement.clientWidth - menu.offsetWidth - 8)) + "px";
+    menu.style.top = Math.max(8, Math.min(y, window.innerHeight - menu.offsetHeight - 8)) + "px";
+    get("calSortMenuButton").setAttribute("aria-expanded", "true");
+    sortMenuItems().find(item => item.getAttribute("aria-checked") === "true").focus({ preventScroll: true });
+  }
+  function closeSortMenu(returnFocus = false) {
+    if (get("calSortMenu").hidden) return;
+    get("calSortMenu").hidden = true;
+    get("calSortMenuButton").setAttribute("aria-expanded", "false");
+    if (returnFocus) get("calSortMenuButton").focus({ preventScroll: true });
+  }
+  setHistorySort("date", false);
+  get("calSortMenuButton").onclick = () => {
+    if (!get("calSortMenu").hidden) return closeSortMenu();
+    const box = get("calSortMenuButton").getBoundingClientRect();
+    openSortMenu(box.left, box.bottom + 5);
+  };
+  get("calHistoryScroll").addEventListener("contextmenu", event => {
+    event.preventDefault();
+    openSortMenu(event.clientX, event.clientY);
+  });
+  get("calSortMenu").addEventListener("contextmenu", event => event.preventDefault());
+  get("calSortMenu").addEventListener("click", guarded(event => {
+    const item = event.target.closest("button");
+    if (!item) return;
+    const { sortBy, sortDirection } = item.dataset;
+    closeSortMenu(true);
+    if (sortDirection) setHistorySort(historySort.by, sortDirection === "asc");
+    else if (sortBy !== historySort.by) setHistorySort(sortBy, sortBy === "type");
     return applyFilters();
   }));
-  get("calSort").onclick = guarded(() => {
-    setHistorySort(get("calHistorySort").value === "newest" ? "oldest" : "newest");
-    return applyFilters();
+  get("calSortMenu").addEventListener("keydown", event => {
+    const items = sortMenuItems(), index = items.indexOf(document.activeElement);
+    const next = { ArrowDown: index + 1, ArrowUp: index - 1 + items.length, Home: 0, End: items.length - 1 }[event.key];
+    if (next !== undefined) {
+      event.preventDefault();
+      items[next % items.length].focus();
+    } else if (event.key === "Escape") {
+      event.stopPropagation();
+      closeSortMenu(true);
+    } else if (event.key === "Tab") closeSortMenu(true);
   });
+  document.addEventListener("pointerdown", event => {
+    if (!event.target.closest("#calSortMenu, #calSortMenuButton")) closeSortMenu();
+  });
+  window.addEventListener("scroll", () => closeSortMenu(), { passive: true });
+  window.addEventListener("resize", () => closeSortMenu());
+  for (const [id, by] of [["calSort", "date"], ["calSortType", "type"]]) {
+    get(id).onclick = guarded(() => {
+      setHistorySort(by, historySort.by === by ? !historySort.ascending : by === "type");
+      return applyFilters();
+    });
+  }
 
   function collectMeasurements() {
     return rowsByDevice.get(device.value).map((sheet, i) => {
@@ -1832,7 +1895,7 @@
     if (!wasEditing) {
       resetHistoryFilters();
       historyScope = selectedFolder() ? "annual" : "general";
-      setHistorySort("newest");
+      setHistorySort("date", false);
     }
     notify(wasEditing ? "แก้ไขรายการสอบเทียบแล้ว" : "บันทึกผลสอบเทียบแล้ว");
     try {

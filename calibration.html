@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="calibration.css?v=20261224-custom-point-1">
 <link rel="stylesheet" href="site-footer.css?v=20261117-bars-1">
 <link rel="stylesheet" href="mems-office.css?v=20261117-responsive-controls-1">
-<link rel="stylesheet" href="calibration-history.css?v=20261224-type-sort-1">
+<link rel="stylesheet" href="calibration-history.css?v=20261224-sort-menu-1">
 <link rel="stylesheet" href="calibration-discover.css?v=20261218-queue-outcome-1">
 <link rel="stylesheet" href="calibration-mems-theme.css?v=20261218-theme-time-1">
   <script defer src="mems-seasonal.js?v=6"></script>
@@ -312,7 +312,7 @@
         <select id="calHistoryScope" aria-label="ปีงบประมาณ" hidden></select>
         <select id="calFilterType" aria-label="ประเภทเครื่องมือ"></select>
         <select id="calFilterDepartment" aria-label="หน่วยงาน"></select>
-        <select id="calHistorySort" aria-label="เรียงลำดับ" autocomplete="off"><option value="newest">เรียงวันที่ล่าสุด</option><option value="oldest">เรียงวันที่เก่าสุด</option><option value="type">เรียงตามประเภท</option></select>
+        <button id="calSortMenuButton" type="button" data-icon="sort" aria-haspopup="menu" aria-expanded="false" aria-controls="calSortMenu"><span id="calSortLabel">เรียงตาม: วันที่สอบเทียบ</span></button>
         <button id="calDates" aria-label="ตัวกรองช่วงวันที่" data-icon="filter" type="button" aria-expanded="false" aria-controls="calRange">ตัวกรอง</button>
         <div id="calRange" hidden>
           <label>ตั้งแต่วันที่<input id="calFrom" type="date"></label>
@@ -328,13 +328,21 @@
       </section>
       <div class="scroll" id="calHistoryScroll" tabindex="0" role="region" aria-label="รายการประวัติการสอบเทียบ">
         <table class="cal-history">
-          <thead><tr><th id="calTypeHeading">เครื่องมือ</th><th>ID / เลขครุภัณฑ์</th><th>หน่วยงาน</th><th>ประเภท</th><th>Cert No. / สถานะ</th><th aria-sort="descending"><button type="button" id="calSort" data-icon="sort">วันที่สอบเทียบ</button></th><th>จัดการ</th></tr></thead>
+          <thead><tr><th aria-sort="none"><button type="button" id="calSortType" data-icon="sort">เครื่องมือ</button></th><th>ID / เลขครุภัณฑ์</th><th>หน่วยงาน</th><th>ประเภท</th><th>Cert No. / สถานะ</th><th aria-sort="descending"><button type="button" id="calSort" data-icon="sort">วันที่สอบเทียบ</button></th><th>จัดการ</th></tr></thead>
           <tbody id="calList"></tbody>
         </table>
       </div>
       <div class="studio-pages"><span id="calCount" aria-live="polite"></span>
         <button id="calPrev" type="button" disabled>ก่อนหน้า</button><button id="calNext" type="button" disabled>ถัดไป</button>
       </div>
+    </div>
+    <div id="calSortMenu" role="menu" aria-label="เรียงตาม" hidden>
+      <p aria-hidden="true">เรียงตาม</p>
+      <button type="button" role="menuitemradio" tabindex="-1" data-sort-by="type">ประเภทเครื่องมือ</button>
+      <button type="button" role="menuitemradio" tabindex="-1" data-sort-by="date">วันที่สอบเทียบ</button>
+      <hr>
+      <button type="button" role="menuitemradio" tabindex="-1" data-sort-direction="asc"></button>
+      <button type="button" role="menuitemradio" tabindex="-1" data-sort-direction="desc"></button>
     </div>
   </section>
   </div>
@@ -461,7 +469,7 @@
 <script src="calibration-form.js?v=form69-3"></script>
 <script src="calibration-studio.js?v=20261218-theme-time-1"></script>
 <script src="calibration-progress.js?v=20261218-progress-1"></script>
-<script src="calibration.js?v=20261224-type-sort-1"></script>
+<script src="calibration.js?v=20261224-sort-menu-1"></script>
 <script src="site-footer.js?v=1.1"></script>
 <script src="mems-controls.js?v=20261117-office-1"></script>
 </body>

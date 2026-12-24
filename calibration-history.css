@@ -93,8 +93,17 @@
   #calHistory th{background:#f8f9fc!important;color:#5f6c84!important;font-size:.85rem;font-weight:560;border-top:1px solid #eef1f6;white-space:nowrap}
   #calHistory :is(td,th):first-child{padding-left:22px;width:27%}
   #calHistory :is(td,th):last-child{text-align:center;white-space:nowrap;padding-right:15px}
-  #calHistory #calSort{font-size:inherit;padding:0;min-height:0;gap:5px}
-  #calSort svg{width:15px;height:15px}
+  #calHistory :is(#calSort,#calSortType){border:0;background:transparent;color:inherit;font-weight:inherit;font-size:inherit;padding:0;min-height:0;gap:5px}
+  #calHistory :is(#calSort,#calSortType) svg{width:15px;height:15px}
+  #calHistory [aria-sort=none] svg{opacity:.35}
+  #calSortMenu{position:fixed;z-index:40;width:220px;padding:6px;background:white;border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px #142b4026}
+  #calSortMenu[hidden]{display:none}
+  #calSortMenu p{margin:0;padding:6px 10px;font-size:.8rem;color:var(--muted)}
+  #calSortMenu hr{margin:5px 0;border:0;border-top:1px solid var(--line)}
+  #calHistory #calSortMenu button{width:100%;min-height:40px;justify-content:flex-start;padding:6px 10px;border:0;border-radius:8px;background:transparent;color:var(--ink);font-size:.89rem;font-weight:500}
+  #calHistory #calSortMenu button::before{content:"";width:7px;height:7px;border-radius:50%;flex:none}
+  #calHistory #calSortMenu button[aria-checked=true]::before{background:var(--brand)}
+  #calHistory #calSortMenu button:is(:hover,:focus-visible){background:var(--light);filter:none}
   [aria-sort=ascending] svg{transform:rotate(180deg)}
   #calHistory td{height:74px}
   #calList tr{cursor:pointer}
